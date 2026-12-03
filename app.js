@@ -76,7 +76,7 @@ function applyResult(j){
 
 /* ---------- الدخول ---------- */
 function loginView(msg,needPw,name){
-  $app.innerHTML='<div class="login"><div class="login-card"><div class="logo grad">🏭</div><h1>'+esc(CFG.APP_NAME||'نظام متابعة التشغيل')+'</h1>'
+  $app.innerHTML='<div class="login"><div class="login-card"><img class="logo-img" src="logo.png" alt="Roka Cotton"><h1 style="margin-bottom:24px">'+esc(CFG.APP_NAME||'نظام متابعة التشغيل')+'</h1>'
   +'<form id="lf"><div class="field"><label>الاسم</label><input class="inp" id="ln" autocomplete="off" placeholder="مثال: أحمد" value="'+esc(name||localStorage.getItem('erp_name')||'')+'"></div>'
   +(needPw?'<div class="field" style="margin-top:14px"><label>كلمة سر الأدمن</label><input class="inp" id="lp" type="password" autocomplete="current-password" autofocus></div>':'')
   +(msg?'<div class="err">'+esc(msg)+'</div>':'')
@@ -113,9 +113,9 @@ function render(){
   var items=navItems(),al=alertsOf().list.length;
   var nav=items.map(function(k){return '<button data-s="'+k+'" class="'+(S.screen===k?'on':'')+'"><span class="ic">'+SCREENS[k].ic+'</span><span>'+SCREENS[k].t+'</span>'+(k==='dashboard'&&al?'<span class="badge">'+al+'</span>':'')+'</button>'}).join('');
   var mnav=items.map(function(k){return '<button data-s="'+k+'" class="'+(S.screen===k?'on':'')+'"><span class="ic">'+SCREENS[k].ic+'</span>'+SCREENS[k].t+'</button>'}).join('');
-  $app.innerHTML='<div class="shell"><aside class="side"><div class="brand"><div class="logo grad">🏭</div>'+esc(CFG.APP_NAME||'نظام متابعة التشغيل')+'</div><nav class="nav">'+nav+'</nav>'
+  $app.innerHTML='<div class="shell"><aside class="side"><div class="brand"><img class="brand-img" src="logo-white.png" alt="Roka Cotton">'+esc(CFG.APP_NAME||'نظام متابعة التشغيل')+'</div><nav class="nav">'+nav+'</nav>'
    +'<div class="me"><div class="avatar grad">'+esc(S.me.name.charAt(0))+'</div><div><div class="n">'+esc(S.me.name)+'</div><div class="r">'+esc(S.me.role||'')+'</div></div><button class="out" id="lo" title="خروج">⏻</button></div></aside>'
-   +'<main class="main"><div class="mtop"><div class="logo grad">🏭</div><b>'+esc(S.me.name)+'</b><button class="out" id="lo2">⏻</button></div><div id="view"></div></main></div><nav class="mnav">'+mnav+'</nav>';
+   +'<main class="main"><div class="mtop"><img class="mtop-img" src="logo.png" alt="Roka Cotton"><b>'+esc(S.me.name)+'</b><button class="out" id="lo2">⏻</button></div><div id="view"></div></main></div><nav class="mnav">'+mnav+'</nav>';
   Array.prototype.forEach.call($app.querySelectorAll('[data-s]'),function(b){b.onclick=function(){S.screen=b.getAttribute('data-s');S.q='';S.onlyAlerts=false;render();window.scrollTo(0,0)}});
   document.getElementById('lo').onclick=logout;document.getElementById('lo2').onclick=logout;
   var v=document.getElementById('view');

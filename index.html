@@ -4,17 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#4f46e5">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="التشغيل">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>نظام متابعة التشغيل</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<script>document.write('<link rel="stylesheet" href="style.css?v='+Date.now()+'">')</script>
 </head>
 <body>
 <div id="app"></div>
 <div id="toasts"></div>
-<script src="config.js"></script>
-<script src="demo-data.js"></script>
-<script src="app.js"></script>
+<script>
+(function(){var v=Date.now();['config.js','demo-data.js','app.js'].forEach(function(f){document.write('<script src="'+f+'?v='+v+'"><\/script>')})})();
+</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(r){r.update()}).catch(function(){})})}</script>
 </body>
 </html>
