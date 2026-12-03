@@ -11,7 +11,7 @@ var SCREENS={
   batches:{t:'النسيج والصباغة',ic:'🏭'},
   cuts:{t:'القص',ic:'✂️'},
   draws:{t:'سحب القص',ic:'📦'},
-  cutlines:{t:'مقاسات القص',ic:'📏'},
+  cutlines:{t:'بنود القص',ic:'📏'},
   ribbing:{t:'الشريط',ic:'🎀'},
   hall:{t:'الصالة',ic:'🧵'},
   users:{t:'المستخدمون',ic:'👥'}
@@ -19,9 +19,9 @@ var SCREENS={
 var SUMMARY={
   yarn:['كود التوريدة','تاريخ التوريد','المورد','نوع الخامة','وزن الغزل (كجم)','رصيد مخزن القص','مطابقة التوريدة'],
   batches:['كود الدفعة','كود التوريدة (N)','وزن القماش بعد النسيج','وزن القماش بعد الصباغة (دخول مخزن القص)','رصيد مخزن القص','تنبيه النسيج','تنبيه الصباغة','تنبيه الرصيد'],
-  cuts:['تاريخ القص','رقم القص','الصنف الرئيسي','وزن القص الكلي (من السحب)','إجمالي القطع (تلقائي)','مطابقة الوزن','تنبيه الشريط','تنبيه الهالك'],
+  cuts:['تاريخ القص','رقم القص','الموديل','وزن الفرشة الكلي (من السحب)','إجمالي القطع (تلقائي)','تنبيه الشريط','تنبيه الهالك','مطابقة الوزن'],
   draws:['رقم القص','كود الدفعة (F)','وزن مسحوب (كجم)','تحقق'],
-  cutlines:['رقم القص','الصنف','المقاس','عدد القطع','تحقق الرقم'],
+  cutlines:['رقم القص','الصنف','اللون','المقاس','عدد القطع = الراقات × الخرط','تحقق الرقم'],
   ribbing:['رقم القص','تاريخ','وزن الشريط المقصوص (كجم)','عدد قطع الشريط الناتجة','تحقق'],
   hall:['التاريخ','رقم القص','الصنف','المقاس','مسلم للصالة','إجمالي الدرجة','المتبقي في الصالة','تنبيه']
 };
@@ -129,7 +129,7 @@ function dashView(v){
   var Y=S.data.yarn,B=S.data.batches,C=S.data.cuts;
   if(!Y){v.innerHTML='<div class="empty">مفيش بيانات</div>';return}
   var A=alertsOf();
-  var yarn=sum(Y,'وزن الغزل (كجم)'),sent=sum(B,'وزن الغزل المرسل'),knit=sum(B,'وزن القماش بعد النسيج'),dye=sum(B,'وزن القماش بعد الصباغة (دخول مخزن القص)'),cutw=sum(C,'وزن القص الكلي (من السحب)');
+  var yarn=sum(Y,'وزن الغزل (كجم)'),sent=sum(B,'وزن الغزل المرسل'),knit=sum(B,'وزن القماش بعد النسيج'),dye=sum(B,'وزن القماش بعد الصباغة (دخول مخزن القص)'),cutw=sum(C,'وزن الفرشة الكلي (من السحب)');
   var html='<div class="top"><div><h2>لوحة متابعة المصنع</h2><div class="sub">أهلاً '+esc(S.me.name)+'، دي صورة لحظية من الشيت</div></div><div class="sp"></div><button class="btn sec sm" id="rf">↻ تحديث</button></div>';
   html+='<div class="kpis">'
    +kpi('إجمالي الغزل المورد',fmtNum(yarn,0),'كجم','🧶','hero')
@@ -137,7 +137,7 @@ function dashView(v){
    +kpi('القماش بعد الصباغة',fmtNum(dye,0),'كجم','🎨')
    +kpi('رصيد مخزن القص',fmtNum(sum(B,'رصيد مخزن القص'),0),'كجم','📦')
    +kpi('تحت التشغيل',fmtNum(sum(B,'تحت التشغيل (كجم)'),0),'كجم','⏳')
-   +kpi('وزن القص الكلي',fmtNum(cutw,0),'كجم','✂️')
+   +kpi('وزن الفرشة الكلي',fmtNum(cutw,0),'كجم','✂️')
    +kpi('إجمالي القطع',fmtNum(sum(C,'إجمالي القطع (تلقائي)'),0),'قطعة','👕')
    +kpi('تنبيهات تحتاج مراجعة',A.list.length,A.info?('+ '+A.info+' ملحوظة'):'',A.list.length?'⚠️':'✅','alert '+(A.list.length?'':'ok'))
    +'</div>';
@@ -277,28 +277,50 @@ function bulkModal(k){
 /* قص كامل */
 function cutModal(){
   var C=S.data.cuts,D=S.data.draws,L=S.data.cutlines;
-  if(!C||!D||!L){toast('محتاج صلاحية على القص وسحب القص ومقاسات القص',1);return}
+  if(!C||!D||!L){toast('محتاج صلاحية على القص وسحب القص وبنود القص',1);return}
   S.cur='cuts';var id='c'+(++uid);
-  var cf=C.fields.filter(function(f){return f.h!=='وزن القطع (كجم)'||true});
+  var cf=C.fields;
   var dB=D.fields.filter(function(f){return f.h!=='رقم القص'}),lB=L.fields.filter(function(f){return f.h!=='رقم القص'});
-  function lineHtml(fs,tag,i){return '<div class="ln" style="grid-template-columns:'+fs.map(function(){return '1fr'}).join(' ')+' 34px">'+fs.map(function(f,j){return inputHtml(f,'',id+tag+i+'_'+j).replace('class="inp"','class="inp" placeholder="'+esc(f.h)+'" data-h="'+esc(f.h)+'"')}).join('')+'<button type="button" class="rm" style="border:0;background:none;color:var(--bad);font-size:18px">✕</button></div>'}
-  var h='<div class="hint">بيانات القص نفسه، وبعدها الدفعات المسحوبة، وبعدها المقاسات. كله بيتسجل مرة واحدة.</div><div class="sec">① بيانات القص</div><div class="fg">'+cf.map(function(f,i){return '<div class="field"><label>'+esc(f.h)+(f.h===C.key?' <span class="reqs">*</span>':'')+'</label>'+inputHtml(f,f.t==='date'?today():'',id+'h'+i)+'</div>'}).join('')+'</div>'
-   +'<div class="sec">② الدفعات المسحوبة <small>(كود الدفعة ووزن المسحوب)</small></div><div class="lines" id="'+id+'d">'+lineHtml(dB,'d',0)+'</div><button class="btn sec sm" type="button" id="'+id+'da" style="margin-top:8px">＋ دفعة</button>'
-   +'<div class="sec">③ المقاسات الناتجة <small>(اختياري)</small></div><div class="lines" id="'+id+'l">'+lineHtml(lB,'l',0)+'</div><button class="btn sec sm" type="button" id="'+id+'la" style="margin-top:8px">＋ مقاس</button>';
+  function lineHtml(fs,tag,i,pcs){return '<div class="ln" style="grid-template-columns:'+fs.map(function(){return '1fr'}).join(' ')+(pcs?' 80px':'')+' 34px">'+fs.map(function(f,j){return inputHtml(f,'',id+tag+i+'_'+j).replace('class="inp"','class="inp" placeholder="'+esc(f.h)+'" data-h="'+esc(f.h)+'"')}).join('')+(pcs?'<span class="pcs" title="عدد القطع">0</span>':'')+'<button type="button" class="rm" style="border:0;background:none;color:var(--bad);font-size:18px">✕</button></div>'}
+  var h='<div class="hint">القص الواحد موديل واحد. سجلي بيانات القص، وبعدها الدفعات المسحوبة، وبعدها البنود (صنف ولون ومقاس). عدد القطع = الراقات × الخرط ويتحسب لوحده.</div><div class="sec">① بيانات القص</div><div class="fg">'+cf.map(function(f,i){return '<div class="field"><label>'+esc(f.h)+(f.h===C.key||f.h==='الموديل'?' <span class="reqs">*</span>':'')+'</label>'+inputHtml(f,f.t==='date'?today():'',id+'h'+i)+'</div>'}).join('')+'</div>'
+   +'<div class="sec">② الدفعات المسحوبة <small>(كود الدفعة ووزن المسحوب)</small></div><div class="lines" id="'+id+'d">'+lineHtml(dB,'d',0,false)+'</div><button class="btn sec sm" type="button" id="'+id+'da" style="margin-top:8px">＋ دفعة</button>'
+   +'<div class="sec">③ البنود <small>(الصنف · اللون · المقاس · الراقات · الخرط)</small></div><div class="lines" id="'+id+'l">'+lineHtml(lB,'l',0,true)+'</div><button class="btn sec sm" type="button" id="'+id+'la" style="margin-top:8px">＋ بند</button>'
+   +'<div class="cutsum" id="'+id+'s"></div>';
   var m,save=btn('حفظ القص','pri',function(){
     try{
-      var cut={};cf.forEach(function(f,i){cut[f.h]=readVal(f,id+'h'+i)});if(!cut[C.key])throw new Error('رقم القص مطلوب');
+      var cut={};cf.forEach(function(f,i){cut[f.h]=readVal(f,id+'h'+i)});if(!cut[C.key])throw new Error('رقم القص مطلوب');if(!cut['الموديل'])throw new Error('اختاري الموديل');
       function collect(box,fs){var out=[];Array.prototype.forEach.call(box.children,function(ln){var o={},any=false;Array.prototype.forEach.call(ln.querySelectorAll('[data-h]'),function(e){var f=fs.filter(function(x){return x.h===e.getAttribute('data-h')})[0];var v=e.value.trim();if(f.t==='num'&&v!==''&&isNaN(Number(v.replace(/,/g,''))))throw new Error('رقم غير صحيح: '+f.h);o[f.h]=f.t==='num'?v.replace(/,/g,''):v;if(v)any=true});if(any)out.push(o)});return out}
       var draws=collect(m.querySelector('#'+id+'d'),dB),lines=collect(m.querySelector('#'+id+'l'),lB);
       if(!draws.length)throw new Error('سجلي دفعة قماش واحدة على الأقل');
+      if(!lines.length)throw new Error('سجلي بند واحد على الأقل');
+      lines.forEach(function(l){if(!(Number(l['الراقات'])>0)||!(Number(l['الخرط'])>0))throw new Error('الراقات والخرط لازم يكونوا أكبر من صفر')});
       save.disabled=true;save.textContent='جاري الحفظ...';
       api('addCut',{cut:cut,draws:draws,lines:lines}).then(function(j){applyResult(j);m.close();render();toast('اتسجل القص ✓')}).catch(function(e){save.disabled=false;save.textContent='حفظ القص';toast(e.message,1)});
     }catch(e){toast(e.message,1)}});
-  m=modal('✂️ تسجيل قص كامل',h,[save,btn('إلغاء','sec',function(){m.close()})]);
-  function addLine(boxId,fs,tag){var box=m.querySelector('#'+id+boxId);var d=document.createElement('div');d.innerHTML=lineHtml(fs,tag,box.children.length+100*Math.random());box.appendChild(d.firstChild);bind()}
-  function bind(){Array.prototype.forEach.call(m.querySelectorAll('.ln .rm'),function(b){b.onclick=function(){var p=b.parentNode;if(p.parentNode.children.length>1)p.remove()}})}
-  bind();
-  m.querySelector('#'+id+'da').onclick=function(){addLine('d',dB,'d')};m.querySelector('#'+id+'la').onclick=function(){addLine('l',lB,'l')};
+  m=modal('✂️ تسجيل قص كامل',h,[save,btn('إلغاء','sec',function(){m.close()})],true);
+  function num(v){v=String(v||'').replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d)}).replace('٫','.').replace(/,/g,'');var n=Number(v);return isNaN(n)?0:n}
+  function val(h){var f=cf.filter(function(x){return x.h===h})[0];var e=f&&m.querySelector('#'+id+'h'+cf.indexOf(f));return e?e.value.trim():''}
+  function pct(x){return (x*100).toFixed(1).replace(/\.0$/,'')+'%'}
+  function recalc(){
+    var tot=0;Array.prototype.forEach.call(m.querySelectorAll('#'+id+'l .ln'),function(ln){var a=0,b=0;Array.prototype.forEach.call(ln.querySelectorAll('[data-h]'),function(e){if(e.getAttribute('data-h')==='الراقات')a=num(e.value);if(e.getAttribute('data-h')==='الخرط')b=num(e.value)});var p=a*b;tot+=p;ln.querySelector('.pcs').textContent=p?fmtNum(p,0):'0'});
+    var w=0;Array.prototype.forEach.call(m.querySelectorAll('#'+id+'d [data-h="وزن مسحوب (كجم)"]'),function(e){w+=num(e.value)});
+    var rb=num(val('وزن الشريط (كجم)')),ws=num(val('وزن الهالك (كجم)')),model=val('الموديل'),cfg=(S.lists.modelCfg||{})[model];
+    var t='<div class="kv"><span>إجمالي القطع</span><b>'+fmtNum(tot,0)+'</b></div><div class="kv"><span>وزن الفرشة</span><b>'+fmtNum(w,1)+' كجم</b></div>';
+    if(w>0){
+      var pc=w-rb-ws;t+='<div class="kv"><span>وزن القطع</span><b>'+fmtNum(pc,1)+' كجم</b></div>';
+      var rp=rb/w,wp=ws/w;
+      var ra=cfg&&cfg.rib!=null&&Math.abs(rp-cfg.rib)>(cfg.tol==null?0.03:cfg.tol),wa=cfg&&cfg.wmax!=null&&wp>cfg.wmax||(cfg&&cfg.wmin!=null&&wp<cfg.wmin);
+      t+='<div class="kv"><span>الشريط</span><b class="'+(ra?'bad':'')+'">'+pct(rp)+(cfg&&cfg.rib!=null?' (المتوقع '+pct(cfg.rib)+')':'')+(ra?' ⚠':'')+'</b></div>';
+      t+='<div class="kv"><span>الهالك</span><b class="'+(wa?'bad':'')+'">'+pct(wp)+(cfg&&cfg.wmax!=null?' (الحد '+pct(cfg.wmax)+')':'')+(wa?' ⚠':'')+'</b></div>';
+      if(pc<0)t+='<div class="kv"><b class="bad">⚠ الشريط + الهالك أكبر من الفرشة</b></div>';
+    }
+    m.querySelector('#'+id+'s').innerHTML=t;
+  }
+  function addLine(boxId,fs,tag,pcs){var box=m.querySelector('#'+id+boxId);var d=document.createElement('div');d.innerHTML=lineHtml(fs,tag,box.children.length+100*Math.random(),pcs);box.appendChild(d.firstChild);bind();recalc()}
+  function bind(){Array.prototype.forEach.call(m.querySelectorAll('.ln .rm'),function(b){b.onclick=function(){var p=b.parentNode;if(p.parentNode.children.length>1){p.remove();recalc()}}})}
+  bind();recalc();
+  m.addEventListener('input',recalc);m.addEventListener('change',recalc);
+  m.querySelector('#'+id+'da').onclick=function(){addLine('d',dB,'d',false)};m.querySelector('#'+id+'la').onclick=function(){addLine('l',lB,'l',true)};
 }
 
 /* ---------- المستخدمون (أدمن) ---------- */
@@ -357,7 +379,7 @@ function demoApi(p){
         var me=demoMe(u);
         function tabs(){var o={},all=me.screens.indexOf('dashboard')>=0;Object.keys(demoDB.tabs).forEach(function(k){if(all||me.screens.indexOf(k)>=0){var t=demoDB.tabs[k];t.max=499;o[k]=JSON.parse(JSON.stringify(t))}});return o}
         function lists(){var t=demoDB.tabs;function c(k,i){var s={};t[k].rows.forEach(function(r){if(r.v[i]!=='')s[r.v[i]]=1});return Object.keys(s)}
-          return{yarnTypes:demoDB.lists.yarnTypes,mainItems:demoDB.lists.mainItems,yarnCodes:c('yarn',0),suppliers:c('yarn',2),batchCodes:c('batches',0),knitters:c('batches',2),dyers:c('batches',8),cutNumbers:c('cuts',1)}}
+          return{yarnTypes:demoDB.lists.yarnTypes,mainItems:demoDB.lists.mainItems,yarnCodes:c('yarn',0),suppliers:c('yarn',2),batchCodes:c('batches',0),knitters:c('batches',2),dyers:c('batches',8),cutNumbers:c('cuts',1),models:demoDB.lists.models,colors:demoDB.lists.colors,modelCfg:demoDB.lists.modelCfg}}
         function add(k,o){var t=demoDB.tabs[k],last=t.rows.length?t.rows[t.rows.length-1].r:1,v=t.headers.map(function(h,i){return t.calc[i]?'':(o[h]==null?'':(isNaN(o[h])||o[h]===''?o[h]:(t.fields.filter(function(f){return f.h===h})[0].t==='num'?Number(o[h]):o[h])))});t.rows.push({r:last+1,v:v})}
         switch(p.action){
           case 'login':return res({ok:true,me:me});

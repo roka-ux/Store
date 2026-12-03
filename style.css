@@ -156,3 +156,11 @@ td.calc{background:#f3f6ff}
 .mtop-img{height:40px;width:auto;display:block}
 @media (max-width:820px){.mtop b{font-size:15px}}
 .brand{font-size:14px;color:#cbd5e1;font-weight:600}
+
+/* قص كامل (v7) */
+.pcs{display:inline-flex;justify-content:center;align-items:center;height:38px;border-radius:10px;background:#E8F1FA;color:#1F4E78;font-weight:700;font-size:14px}
+.cutsum{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:14px;padding:12px 14px;border-radius:14px;background:#F1F6FB;border:1px solid #D6E4F2;font-size:14px}
+.cutsum .kv{display:flex;gap:6px;align-items:center}
+.cutsum .kv span{color:#6b7a90}
+.cutsum b.bad{color:#B3261E}
+@media(max-width:640px){.ln{grid-template-columns:1fr 1fr!important}.ln .rm{grid-column:2;justify-self:end}.ln .pcs{grid-column:1}}
