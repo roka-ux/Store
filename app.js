@@ -26,8 +26,8 @@ var SUMMARY={
   hall:['التاريخ','رقم القص','الصنف','المقاس','مسلم للصالة','إجمالي الدرجة','المتبقي في الصالة','تنبيه']
 };
 var LEVELS=['','عرض','إدخال','تعديل'];
-var S={me:null,pw:'',data:{},lists:{},screen:null,q:'',onlyAlerts:false,loading:false};
-window.ERP={S:S,SCREENS:SCREENS,alertsOf:alertsOf,render:function(){render()},go:function(k,q){S.screen=k;S.q=q||'';S.onlyAlerts=false;render();window.scrollTo(0,0)}};
+var S={me:null,pw:'',data:{},lists:{},screen:null,q:'',onlyAlerts:false,loading:false,limit:50};
+window.ERP={S:S,SCREENS:SCREENS,alertsOf:alertsOf,render:function(){render()},go:function(k,q){S.screen=k;S.q=q||'';S.onlyAlerts=false;S.limit=50;render();window.scrollTo(0,0)}};
 
 /* ---------- أدوات ---------- */
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -72,8 +72,8 @@ function loadAll(){
   if(!DEMO){try{hit=JSON.parse(localStorage.getItem(cacheKey())||'null')}catch(e){}}
   if(hit&&hit.data&&hit.me){S.data=hit.data;S.lists=hit.lists||{};S.me=hit.me;S.loading=false;S.refreshing=true}
   else{S.loading=true}
-  document.body.classList.add('refreshing');render();
-  return api('all',{user:S.me.name,pin:S.pw}).then(function(j){S.data=j.data;S.lists=j.lists;S.me=j.me;S.loading=false;S.refreshing=false;document.body.classList.remove('refreshing');
+  var t0=performance.now();document.body.classList.add('refreshing');render();
+  return api('all',{user:S.me.name,pin:S.pw}).then(function(j){S.data=j.data;S.lists=j.lists;S.me=j.me;S.ms=j.ms;S.rt=Math.round(performance.now()-t0);S.loading=false;S.refreshing=false;document.body.classList.remove('refreshing');
     if(!DEMO){try{localStorage.setItem(cacheKey(),JSON.stringify({data:j.data,lists:j.lists,me:j.me}))}catch(e){}}render()}).catch(function(e){document.body.classList.remove('refreshing');S.loading=false;S.refreshing=false;toast(e.message,1);render()});
 }
 function applyResult(j){
@@ -124,7 +124,7 @@ function render(){
   $app.innerHTML='<div class="shell"><aside class="side"><div class="brand"><img class="brand-img" src="logo-white.png" alt="Roka Cotton">'+esc(CFG.APP_NAME||'نظام متابعة التشغيل')+'</div><nav class="nav">'+nav+'</nav>'
    +'<div class="me"><div class="avatar grad">'+esc(S.me.name.charAt(0))+'</div><div><div class="n">'+esc(S.me.name)+'</div><div class="r">'+esc(S.me.role||'')+'</div></div><button class="out" id="lo" title="خروج">⏻</button></div></aside>'
    +'<main class="main"><div class="mtop"><img class="mtop-img" src="logo.png" alt="Roka Cotton"><b>'+esc(S.me.name)+'</b><button class="out" id="lo2">⏻</button></div><div id="view"></div></main></div><nav class="mnav">'+mnav+'</nav>';
-  Array.prototype.forEach.call($app.querySelectorAll('[data-s]'),function(b){b.onclick=function(){S.screen=b.getAttribute('data-s');S.q='';S.onlyAlerts=false;render();window.scrollTo(0,0)}});
+  Array.prototype.forEach.call($app.querySelectorAll('[data-s]'),function(b){b.onclick=function(){S.screen=b.getAttribute('data-s');S.q='';S.onlyAlerts=false;S.limit=50;render();window.scrollTo(0,0)}});
   document.getElementById('lo').onclick=logout;document.getElementById('lo2').onclick=logout;
   var v=document.getElementById('view');
   if(S.loading){v.innerHTML='<div class="spin">جاري التحميل...</div>';return}
@@ -138,7 +138,7 @@ function dashView(v){
   if(!Y){v.innerHTML='<div class="empty">مفيش بيانات</div>';return}
   var A=alertsOf();
   var yarn=sum(Y,'وزن الغزل (كجم)'),sent=sum(B,'وزن الغزل المرسل'),knit=sum(B,'وزن القماش بعد النسيج'),dye=sum(B,'وزن القماش بعد الصباغة (دخول مخزن القص)'),cutw=sum(C,'وزن الفرشة الكلي (من السحب)');
-  var html='<div class="top"><div><h2>لوحة متابعة المصنع</h2><div class="sub">أهلاً '+esc(S.me.name)+'، دي صورة لحظية من الشيت</div></div><div class="sp"></div><button class="btn sec sm" id="rf">↻ تحديث</button></div>';
+  var html='<div class="top"><div><h2>لوحة متابعة المصنع</h2><div class="sub">أهلاً '+esc(S.me.name)+'، دي صورة لحظية من الشيت'+(S.rt?' <small style="color:#9aa6bd">· التحميل '+(S.rt/1000).toFixed(1)+' ث'+(S.ms!=null?' (منها '+(S.ms/1000).toFixed(1)+' ث قراءة الشيت)':'')+'</small>':'')+'</div></div><div class="sp"></div><button class="btn sec sm" id="rf">↻ تحديث</button></div>';
   html+='<div class="kpis">'
    +kpi('إجمالي الغزل المورد',fmtNum(yarn,0),'كجم','🧶','hero')
    +kpi('قيمة الغزل',fmtNum(sum(Y,'الإجمالي (جنيه)'),0),'ج.م','💰')
@@ -177,6 +177,7 @@ function tableView(v,k){
   var rows=tab.rows.filter(function(r){
     if(S.onlyAlerts&&statusOf(tab,r).k==='ok')return false;
     return !q||r.v.some(function(x){return String(x).toLowerCase().indexOf(q)>=0})}).slice().reverse();
+  var total=rows.length;rows=rows.slice(0,S.limit);
   var html='<div class="top"><div><h2>'+esc(tab.title)+'</h2><div class="sub">'+tab.rows.length+' سجل · الصفوف الجاهزة لحد '+tab.max+'</div></div><div class="sp"></div>'
    +(can&&k==='cuts'?'<button class="btn pri sm" id="badd">＋ إضافة قص (بكل التفاصيل)</button>':'')
    +(can&&k!=='cuts'?'<button class="btn sec sm" id="bbulk">▦ إضافة مجمّعة</button><button class="btn pri sm" id="badd">＋ إضافة</button>':'')+'</div>';
@@ -189,9 +190,11 @@ function tableView(v,k){
   html+='<div class="cards">'+rows.map(function(r){var st=statusOf(tab,r),g=function(h){return fmt(h,r.v[ci(tab,h)])};
     var kv=cols.slice(1).filter(function(h){var x=r.v[ci(tab,h)];return x!==''&&x!=null&&!(typeof x==='string'&&/^[⚠ℹ✓]/.test(x))}).slice(0,4).map(function(h){return '<div class="kv"><span>'+esc(h.replace(/ \(.*\)/,''))+'</span><b>'+esc(g(h))+'</b></div>'}).join('');
     return '<div class="rc" data-r="'+r.r+'"><div class="h"><span>'+esc(g(cols[0]))+'</span>'+pill(st)+'</div>'+kv+'</div>'}).join('')+(rows.length?'':'<div class="empty">مفيش سجلات</div>')+'</div>';
+  if(total>rows.length)html+='<div class="more"><button class="btn sec sm" id="more">عرض المزيد ('+(total-rows.length)+' متبقي من '+total+')</button></div>';
   v.innerHTML=html;
-  var qi=document.getElementById('q');qi.oninput=function(){S.q=qi.value;var p=qi.selectionStart;tableView(v,k);var n=document.getElementById('q');n.focus();n.setSelectionRange(p,p)};
-  document.getElementById('oa').onchange=function(e){S.onlyAlerts=e.target.checked;tableView(v,k)};
+  var mo=document.getElementById('more');if(mo)mo.onclick=function(){S.limit+=50;var y=window.scrollY;tableView(v,k);window.scrollTo(0,y)};
+  var qi=document.getElementById('q'),qt=null;qi.oninput=function(){S.q=qi.value;S.limit=50;var p=qi.selectionStart;clearTimeout(qt);qt=setTimeout(function(){tableView(v,k);var n=document.getElementById('q');n.focus();n.setSelectionRange(p,p)},150)};
+  document.getElementById('oa').onchange=function(e){S.onlyAlerts=e.target.checked;S.limit=50;tableView(v,k)};
   if(can){document.getElementById('badd').onclick=function(){if(k==='cuts')cutModal();else formModal(k)};if(k!=='cuts')document.getElementById('bbulk').onclick=function(){bulkModal(k)}}
   Array.prototype.forEach.call(v.querySelectorAll('[data-r]'),function(n){n.onclick=function(){detailModal(k,Number(n.getAttribute('data-r')))}});
 }
