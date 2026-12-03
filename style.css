@@ -164,3 +164,6 @@ td.calc{background:#f3f6ff}
 .cutsum .kv span{color:#6b7a90}
 .cutsum b.bad{color:#B3261E}
 @media(max-width:640px){.ln{grid-template-columns:1fr 1fr!important}.ln .rm{grid-column:2;justify-self:end}.ln .pcs{grid-column:1}}
+
+body.refreshing::before{content:'';position:fixed;top:0;right:0;left:0;height:3px;z-index:99;background:linear-gradient(90deg,transparent,#5B4BF0,transparent);background-size:40% 100%;background-repeat:no-repeat;animation:rfb 1s linear infinite}
+@keyframes rfb{from{background-position:140% 0}to{background-position:-40% 0}}

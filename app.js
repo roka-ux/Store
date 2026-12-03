@@ -65,13 +65,20 @@ function api(action,p){
   if(S.me){p.user=S.me.name;p.pin=S.pw}
   return fetch(CFG.API_URL,{method:'POST',body:JSON.stringify(p)}).then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error(j.error||'خطأ');return j});
 }
+function cacheKey(){return 'erp_cache_'+(S.me&&S.me.name||'')}
 function loadAll(){
-  S.loading=true;render();
-  return api('all',{user:S.me.name,pin:S.pw}).then(function(j){S.data=j.data;S.lists=j.lists;S.me=j.me;S.loading=false;render()}).catch(function(e){S.loading=false;toast(e.message,1);render()});
+  var hit=null;
+  if(!DEMO){try{hit=JSON.parse(localStorage.getItem(cacheKey())||'null')}catch(e){}}
+  if(hit&&hit.data&&hit.me){S.data=hit.data;S.lists=hit.lists||{};S.me=hit.me;S.loading=false;S.refreshing=true}
+  else{S.loading=true}
+  document.body.classList.add('refreshing');render();
+  return api('all',{user:S.me.name,pin:S.pw}).then(function(j){S.data=j.data;S.lists=j.lists;S.me=j.me;S.loading=false;S.refreshing=false;document.body.classList.remove('refreshing');
+    if(!DEMO){try{localStorage.setItem(cacheKey(),JSON.stringify({data:j.data,lists:j.lists,me:j.me}))}catch(e){}}render()}).catch(function(e){document.body.classList.remove('refreshing');S.loading=false;S.refreshing=false;toast(e.message,1);render()});
 }
 function applyResult(j){
   if(j.data){if(j.data.headers)S.data[S.cur]=j.data;else Object.keys(j.data).forEach(function(k){S.data[k]=j.data[k]})}
   if(j.lists)S.lists=j.lists;
+  if(!DEMO){try{localStorage.setItem(cacheKey(),JSON.stringify({data:S.data,lists:S.lists,me:S.me}))}catch(e){}}
 }
 
 /* ---------- الدخول ---------- */
@@ -100,7 +107,7 @@ function start(){
   S.screen=sc[0]||'dashboard';
   loadAll();
 }
-function logout(){S.me=null;S.pw='';S.data={};loginView('',false,'')}
+function logout(){try{localStorage.removeItem(cacheKey())}catch(e){}S.me=null;S.pw='';S.data={};loginView('',false,'')}
 
 /* ---------- الهيكل ---------- */
 function navItems(){
@@ -170,8 +177,8 @@ function tableView(v,k){
     if(S.onlyAlerts&&statusOf(tab,r).k==='ok')return false;
     return !q||r.v.some(function(x){return String(x).toLowerCase().indexOf(q)>=0})}).slice().reverse();
   var html='<div class="top"><div><h2>'+esc(tab.title)+'</h2><div class="sub">'+tab.rows.length+' سجل · الصفوف الجاهزة لحد '+tab.max+'</div></div><div class="sp"></div>'
-   +(can&&k==='cuts'?'<button class="btn sec sm" id="bcut">✂️ قص كامل</button>':'')
-   +(can?'<button class="btn sec sm" id="bbulk">▦ إضافة مجمّعة</button><button class="btn pri sm" id="badd">＋ إضافة</button>':'')+'</div>';
+   +(can&&k==='cuts'?'<button class="btn pri sm" id="badd">＋ إضافة قص (بكل التفاصيل)</button>':'')
+   +(can&&k!=='cuts'?'<button class="btn sec sm" id="bbulk">▦ إضافة مجمّعة</button><button class="btn pri sm" id="badd">＋ إضافة</button>':'')+'</div>';
   html+='<div class="tools"><div class="search"><input class="inp" id="q" placeholder="بحث..." value="'+esc(S.q)+'"></div><label class="chk"><input type="checkbox" id="oa" '+(S.onlyAlerts?'checked':'')+'> التنبيهات فقط</label></div>';
   function cell(r,h){var i=ci(tab,h),val=r.v[i],c=tab.calc[i],s=String(val);
     if(typeof val==='string'&&/^[⚠ℹ✓]/.test(val)){var kk=val.charAt(0)==='⚠'?'bad':val.charAt(0)==='ℹ'?'warn':'ok';return '<td class="calc"><span class="pill '+kk+'">'+esc(val)+'</span></td>'}
@@ -184,7 +191,7 @@ function tableView(v,k){
   v.innerHTML=html;
   var qi=document.getElementById('q');qi.oninput=function(){S.q=qi.value;var p=qi.selectionStart;tableView(v,k);var n=document.getElementById('q');n.focus();n.setSelectionRange(p,p)};
   document.getElementById('oa').onchange=function(e){S.onlyAlerts=e.target.checked;tableView(v,k)};
-  if(can){document.getElementById('badd').onclick=function(){formModal(k)};document.getElementById('bbulk').onclick=function(){bulkModal(k)};if(k==='cuts')document.getElementById('bcut').onclick=cutModal}
+  if(can){document.getElementById('badd').onclick=function(){if(k==='cuts')cutModal();else formModal(k)};if(k!=='cuts')document.getElementById('bbulk').onclick=function(){bulkModal(k)}}
   Array.prototype.forEach.call(v.querySelectorAll('[data-r]'),function(n){n.onclick=function(){detailModal(k,Number(n.getAttribute('data-r')))}});
 }
 
