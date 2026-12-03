@@ -27,6 +27,7 @@ var SUMMARY={
 };
 var LEVELS=['','عرض','إدخال','تعديل'];
 var S={me:null,pw:'',data:{},lists:{},screen:null,q:'',onlyAlerts:false,loading:false};
+window.ERP={S:S,SCREENS:SCREENS,alertsOf:alertsOf,render:function(){render()},go:function(k,q){S.screen=k;S.q=q||'';S.onlyAlerts=false;render();window.scrollTo(0,0)}};
 
 /* ---------- أدوات ---------- */
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -117,7 +118,7 @@ function navItems(){
 }
 function render(){
   if(!S.me)return;
-  var items=navItems(),al=alertsOf().list.length;
+  var items=navItems(),al=window.ERPX?ERPX.unread(alertsOf().list):alertsOf().list.length;
   var nav=items.map(function(k){return '<button data-s="'+k+'" class="'+(S.screen===k?'on':'')+'"><span class="ic">'+SCREENS[k].ic+'</span><span>'+SCREENS[k].t+'</span>'+(k==='dashboard'&&al?'<span class="badge">'+al+'</span>':'')+'</button>'}).join('');
   var mnav=items.map(function(k){return '<button data-s="'+k+'" class="'+(S.screen===k?'on':'')+'"><span class="ic">'+SCREENS[k].ic+'</span>'+SCREENS[k].t+'</button>'}).join('');
   $app.innerHTML='<div class="shell"><aside class="side"><div class="brand"><img class="brand-img" src="logo-white.png" alt="Roka Cotton">'+esc(CFG.APP_NAME||'نظام متابعة التشغيل')+'</div><nav class="nav">'+nav+'</nav>'
@@ -146,12 +147,12 @@ function dashView(v){
    +kpi('تحت التشغيل',fmtNum(sum(B,'تحت التشغيل (كجم)'),0),'كجم','⏳')
    +kpi('وزن الفرشة الكلي',fmtNum(cutw,0),'كجم','✂️')
    +kpi('إجمالي القطع',fmtNum(sum(C,'إجمالي القطع (تلقائي)'),0),'قطعة','👕')
-   +kpi('تنبيهات تحتاج مراجعة',A.list.length,A.info?('+ '+A.info+' ملحوظة'):'',A.list.length?'⚠️':'✅','alert '+(A.list.length?'':'ok'))
+   +kpi('تنبيهات تحتاج مراجعة',(window.ERPX?ERPX.unread(A.list):A.list.length),A.info?('+ '+A.info+' ملحوظة'):'',A.list.length?'⚠️':'✅','alert '+(A.list.length?'':'ok'))
    +'</div>';
   var mx=Math.max(yarn,1);
   function prow(l,n){return '<div class="row"><span>'+l+'</span><div class="bar"><i style="width:'+Math.min(100,n/mx*100)+'%"></i></div><span class="num">'+fmtNum(n,0)+'</span></div>'}
   html+='<div class="grid2"><div class="card"><h3>رحلة الغزل (كجم)</h3><div class="pipe">'+prow('غزل مورد',yarn)+prow('مرسل للنسيج',sent)+prow('بعد النسيج',knit)+prow('بعد الصباغة',dye)+prow('مسحوب للقص',cutw)+'</div></div>';
-  html+='<div class="card"><h3>التنبيهات</h3><div class="alist">'+(A.list.length?A.list.slice(0,30).map(function(a){return '<div class="al"><div>⚠️</div><div><b>'+esc(SCREENS[a.tab].t)+' · '+esc(a.key)+'</b>'+esc(a.t.replace(/^⚠\s*/,''))+'<br><span>'+esc(a.h)+'</span></div></div>'}).join(''):'<div class="empty">✅ مفيش تنبيهات</div>')+'</div></div></div>';
+  html+='<div class="card"><h3>التنبيهات</h3><div class="alist">'+(window.ERPX?ERPX.alertsHtml(A.list):(A.list.length?A.list.slice(0,30).map(function(a){return '<div class="al"><div>⚠️</div><div><b>'+esc(SCREENS[a.tab].t)+' · '+esc(a.key)+'</b>'+esc(a.t.replace(/^⚠\s*/,''))+'<br><span>'+esc(a.h)+'</span></div></div>'}).join(''):'<div class="empty">✅ مفيش تنبيهات</div>'))+'</div></div></div>';
   // جدول التوريدات
   var rows=Y.rows.map(function(r){var g=function(h){return r.v[ci(Y,h)]};var st=statusOf(Y,r);
     return '<tr><td><b>'+esc(g('كود التوريدة'))+'</b></td><td>'+esc(g('الخطة المستهدفة'))+'</td><td class="n">'+fmt('',g('وزن الغزل (كجم)'))+'</td><td class="n">'+fmt('',g('المقصوص: قطع+شريط+هالك'))+'</td><td class="n">'+fmt('',g('رصيد مخزن القص'))+'</td><td class="n">'+fmt('',g('الفرق (غزل - محسوب)'))+'</td><td>'+pill(st)+'</td></tr>'}).join('');
