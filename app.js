@@ -76,7 +76,7 @@ function applyResult(j){
 
 /* ---------- الدخول ---------- */
 function loginView(msg,needPw,name){
-  $app.innerHTML='<div class="login"><div class="login-card"><div class="logo grad">🏭</div><h1>'+esc(CFG.APP_NAME||'نظام متابعة التشغيل')+'</h1><p>اكتبي اسمك زي ما هو متسجل عند الأدمن عشان تدخلي.</p>'
+  $app.innerHTML='<div class="login"><div class="login-card"><div class="logo grad">🏭</div><h1>'+esc(CFG.APP_NAME||'نظام متابعة التشغيل')+'</h1>'
   +'<form id="lf"><div class="field"><label>الاسم</label><input class="inp" id="ln" autocomplete="off" placeholder="مثال: أحمد" value="'+esc(name||localStorage.getItem('erp_name')||'')+'"></div>'
   +(needPw?'<div class="field" style="margin-top:14px"><label>كلمة سر الأدمن</label><input class="inp" id="lp" type="password" autocomplete="current-password" autofocus></div>':'')
   +(msg?'<div class="err">'+esc(msg)+'</div>':'')
