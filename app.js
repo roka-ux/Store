@@ -14,16 +14,19 @@ var SCREENS={
   cutlines:{t:'بنود القص',ic:'📏'},
   ribbing:{t:'الشريط',ic:'🎀'},
   hall:{t:'الصالة',ic:'🧵'},
+  fg:{t:'المخزن التام',ic:'📦'},
+  trace:{t:'تتبع التوريدة',ic:'🔎'},
   users:{t:'المستخدمون',ic:'👥'}
 };
 var SUMMARY={
   yarn:['كود التوريدة','تاريخ التوريد','المورد','نوع الخامة','وزن الغزل (كجم)','رصيد مخزن القص','مطابقة التوريدة'],
   batches:['كود الدفعة','كود التوريدة (N)','وزن القماش بعد النسيج','وزن القماش بعد الصباغة (دخول مخزن القص)','رصيد مخزن القص','تنبيه النسيج','تنبيه الصباغة','تنبيه الرصيد'],
-  cuts:['تاريخ القص','رقم القص','الموديل','وزن الفرشة الكلي (من السحب)','إجمالي القطع (تلقائي)','تنبيه الشريط','تنبيه الهالك','مطابقة الوزن'],
+  cuts:['تاريخ القص','رقم القص','الموديل','رقم التوريدة','وزن الفرشة الكلي (من السحب)','إجمالي القطع (تلقائي)','لوكس (قطع)','درجة (قطع)','مستلم المخزن التام (قطع)','تنبيه الشريط','تنبيه الهالك','تنبيه التوريدة','تنبيه المخزن التام'],
   draws:['رقم القص','كود الدفعة (F)','وزن مسحوب (كجم)','تحقق'],
   cutlines:['رقم القص','الصنف','اللون','المقاس','عدد القطع = الراقات × الخرط','تحقق الرقم'],
   ribbing:['رقم القص','تاريخ','وزن الشريط المقصوص (كجم)','عدد قطع الشريط الناتجة','تحقق'],
-  hall:['التاريخ','رقم القص','الصنف','المقاس','مسلم للصالة','إجمالي الدرجة','المتبقي في الصالة','تنبيه']
+  hall:['التاريخ','رقم القص','الصنف','المقاس','مسلم للصالة','لوكس (سليم)','إجمالي الدرجة','المتبقي في الصالة','لوكس في المخزن التام','درجة في المخزن التام','تنبيه','تنبيه المخزن التام'],
+  fg:['التاريخ','رقم القص','الصنف','المقاس','الدرجة','عدد الكراتين','قطع سايبة','إجمالي القطع','تحقق']
 };
 var LEVELS=['','عرض','إدخال','تعديل'];
 var S={me:null,pw:'',data:{},lists:{},screen:null,q:'',onlyAlerts:false,loading:false,limit:50};
@@ -128,7 +131,7 @@ function render(){
   document.getElementById('lo').onclick=logout;document.getElementById('lo2').onclick=logout;
   var v=document.getElementById('view');
   if(S.loading){v.innerHTML='<div class="spin">جاري التحميل...</div>';return}
-  if(S.screen==='dashboard')dashView(v);else if(S.screen==='users')usersView(v);else tableView(v,S.screen);
+  if(S.screen==='dashboard')dashView(v);else if(S.screen==='users')usersView(v);else if(S.screen==='trace')traceView(v);else tableView(v,S.screen);
 }
 
 /* ---------- لوحة المتابعة ---------- */
@@ -290,19 +293,20 @@ function cutModal(){
   var C=S.data.cuts,D=S.data.draws,L=S.data.cutlines;
   if(!C||!D||!L){toast('محتاج صلاحية على القص وسحب القص وبنود القص',1);return}
   S.cur='cuts';var id='c'+(++uid);
-  var cf=C.fields;
+  var cf=C.fields,cfOrder=cf.map(function(f,i){return i}).sort(function(a,b){return (cf[b].h==='رقم التوريدة')-(cf[a].h==='رقم التوريدة')});
   var dB=D.fields.filter(function(f){return f.h!=='رقم القص'}),lB=L.fields.filter(function(f){return f.h!=='رقم القص'});
   function lineHtml(fs,tag,i,pcs){return '<div class="ln" style="grid-template-columns:'+fs.map(function(){return '1fr'}).join(' ')+(pcs?' 80px':'')+' 34px">'+fs.map(function(f,j){return inputHtml(f,'',id+tag+i+'_'+j).replace('class="inp"','class="inp" placeholder="'+esc(f.h)+'" data-h="'+esc(f.h)+'"')}).join('')+(pcs?'<span class="pcs" title="عدد القطع">0</span>':'')+'<button type="button" class="rm" style="border:0;background:none;color:var(--bad);font-size:18px">✕</button></div>'}
-  var h='<div class="hint">القص الواحد موديل واحد. سجلي بيانات القص، وبعدها الدفعات المسحوبة، وبعدها البنود (صنف ولون ومقاس). عدد القطع = الراقات × الخرط ويتحسب لوحده.</div><div class="sec">① بيانات القص</div><div class="fg">'+cf.map(function(f,i){return '<div class="field"><label>'+esc(f.h)+(f.h===C.key||f.h==='الموديل'?' <span class="reqs">*</span>':'')+'</label>'+inputHtml(f,f.t==='date'?today():'',id+'h'+i)+'</div>'}).join('')+'</div>'
-   +'<div class="sec">② الدفعات المسحوبة <small>(كود الدفعة ووزن المسحوب)</small></div><div class="lines" id="'+id+'d">'+lineHtml(dB,'d',0,false)+'</div><button class="btn sec sm" type="button" id="'+id+'da" style="margin-top:8px">＋ دفعة</button>'
+  var h='<div class="hint">القص الواحد موديل واحد. سجلي بيانات القص، وبعدها الدفعات المسحوبة، وبعدها البنود (صنف ولون ومقاس). عدد القطع = الراقات × الخرط ويتحسب لوحده.</div><div class="sec">① بيانات القص</div><div class="fg">'+cfOrder.map(function(i){var f=cf[i];return '<div class="field"><label>'+esc(f.h)+(f.h===C.key||f.h==='الموديل'||f.h==='رقم التوريدة'?' <span class="reqs">*</span>':'')+'</label>'+inputHtml(f,f.t==='date'?today():'',id+'h'+i)+'</div>'}).join('')+'</div>'
+   +'<div class="sec">② الدفعات المسحوبة <small>(من نفس التوريدة بس · كود الدفعة ووزن المسحوب)</small></div><div class="lines" id="'+id+'d">'+lineHtml(dB,'d',0,false)+'</div><button class="btn sec sm" type="button" id="'+id+'da" style="margin-top:8px">＋ دفعة</button>'
    +'<div class="sec">③ البنود <small>(الصنف · اللون · المقاس · الراقات · الخرط)</small></div><div class="lines" id="'+id+'l">'+lineHtml(lB,'l',0,true)+'</div><button class="btn sec sm" type="button" id="'+id+'la" style="margin-top:8px">＋ بند</button>'
    +'<div class="cutsum" id="'+id+'s"></div>';
   var m,save=btn('حفظ القص','pri',function(){
     try{
-      var cut={};cf.forEach(function(f,i){cut[f.h]=readVal(f,id+'h'+i)});if(!cut[C.key])throw new Error('رقم القص مطلوب');if(!cut['الموديل'])throw new Error('اختاري الموديل');
+      var cut={};cf.forEach(function(f,i){cut[f.h]=readVal(f,id+'h'+i)});if(!cut[C.key])throw new Error('رقم القص مطلوب');if(!cut['الموديل'])throw new Error('اختاري الموديل');if(!cut['رقم التوريدة'])throw new Error('اختاري رقم التوريدة');
       function collect(box,fs){var out=[];Array.prototype.forEach.call(box.children,function(ln){var o={},any=false;Array.prototype.forEach.call(ln.querySelectorAll('[data-h]'),function(e){var f=fs.filter(function(x){return x.h===e.getAttribute('data-h')})[0];var v=e.value.trim();if(f.t==='num'&&v!==''&&isNaN(Number(v.replace(/,/g,''))))throw new Error('رقم غير صحيح: '+f.h);o[f.h]=f.t==='num'?v.replace(/,/g,''):v;if(v)any=true});if(any)out.push(o)});return out}
       var draws=collect(m.querySelector('#'+id+'d'),dB),lines=collect(m.querySelector('#'+id+'l'),lB);
       if(!draws.length)throw new Error('سجلي دفعة قماش واحدة على الأقل');
+      var bsm=S.lists.batchSupply||{};draws.forEach(function(d){var b=d['كود الدفعة (F)'];if(bsm[b]!==undefined&&bsm[b]!==cut['رقم التوريدة'])throw new Error('الدفعة '+b+' تابعة للتوريدة '+bsm[b]+' مش '+cut['رقم التوريدة'])});
       if(!lines.length)throw new Error('سجلي بند واحد على الأقل');
       lines.forEach(function(l){if(!(Number(l['الراقات'])>0)||!(Number(l['الخرط'])>0))throw new Error('الراقات والخرط لازم يكونوا أكبر من صفر')});
       save.disabled=true;save.textContent='جاري الحفظ...';
@@ -312,8 +316,9 @@ function cutModal(){
   function num(v){v=String(v||'').replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d)}).replace('٫','.').replace(/,/g,'');var n=Number(v);return isNaN(n)?0:n}
   function val(h){var f=cf.filter(function(x){return x.h===h})[0];var e=f&&m.querySelector('#'+id+'h'+cf.indexOf(f));return e?e.value.trim():''}
   function pct(x){return (x*100).toFixed(1).replace(/\.0$/,'')+'%'}
+  function refreshBatches(){var sup=val('رقم التوريدة'),bs=S.lists.batchSupply||{};var codes=Object.keys(bs).filter(function(b){return !sup||bs[b]===sup});Array.prototype.forEach.call(m.querySelectorAll('#'+id+'d [data-h="كود الدفعة (F)"]'),function(e){var dl=document.getElementById(e.getAttribute('list'));if(dl)dl.innerHTML=codes.map(function(x){return '<option value="'+esc(x)+'">'}).join('')})}
   function recalc(){
-    var tot=0;Array.prototype.forEach.call(m.querySelectorAll('#'+id+'l .ln'),function(ln){var a=0,b=0;Array.prototype.forEach.call(ln.querySelectorAll('[data-h]'),function(e){if(e.getAttribute('data-h')==='الراقات')a=num(e.value);if(e.getAttribute('data-h')==='الخرط')b=num(e.value)});var p=a*b;tot+=p;ln.querySelector('.pcs').textContent=p?fmtNum(p,0):'0'});
+    refreshBatches();var tot=0;Array.prototype.forEach.call(m.querySelectorAll('#'+id+'l .ln'),function(ln){var a=0,b=0;Array.prototype.forEach.call(ln.querySelectorAll('[data-h]'),function(e){if(e.getAttribute('data-h')==='الراقات')a=num(e.value);if(e.getAttribute('data-h')==='الخرط')b=num(e.value)});var p=a*b;tot+=p;ln.querySelector('.pcs').textContent=p?fmtNum(p,0):'0'});
     var w=0;Array.prototype.forEach.call(m.querySelectorAll('#'+id+'d [data-h="وزن مسحوب (كجم)"]'),function(e){w+=num(e.value)});
     var rb=num(val('وزن الشريط (كجم)')),ws=num(val('وزن الهالك (كجم)')),model=val('الموديل'),cfg=(S.lists.modelCfg||{})[model];
     var t='<div class="kv"><span>إجمالي القطع</span><b>'+fmtNum(tot,0)+'</b></div><div class="kv"><span>وزن الفرشة</span><b>'+fmtNum(w,1)+' كجم</b></div>';
@@ -332,6 +337,62 @@ function cutModal(){
   bind();recalc();
   m.addEventListener('input',recalc);m.addEventListener('change',recalc);
   m.querySelector('#'+id+'da').onclick=function(){addLine('d',dB,'d',false)};m.querySelector('#'+id+'la').onclick=function(){addLine('l',lB,'l',true)};
+}
+
+
+/* ---------- تتبع التوريدة ---------- */
+function traceView(v){
+  var D=S.data,need=['yarn','batches','cuts'],miss=need.filter(function(k){return !D[k]});
+  if(miss.length){v.innerHTML='<div class="empty">التتبع محتاج صلاحية على الغزل والنسيج والقص (والسحب والصالة والمخزن التام لو عايزة التفاصيل الكاملة)</div>';return}
+  function T(k){return D[k]||{headers:[],calc:[],rows:[]}}
+  function g(k,r,h){var i=T(k).headers.indexOf(h);return i<0?'':r.v[i]}
+  function n(x){x=Number(x);return isNaN(x)?0:x}
+  var supplies=T('yarn').rows.map(function(r){return String(g('yarn',r,'كود التوريدة'))}).filter(function(x){return x!==''});
+  if(!supplies.length){v.innerHTML='<div class="top"><div><h2>تتبع التوريدة</h2></div></div><div class="empty">لسه مفيش توريدات غزل مسجلة</div>';return}
+  var sel=S.traceSup&&(S.traceSup==='*'||supplies.indexOf(S.traceSup)>=0)?S.traceSup:'*';
+  function inSel(c){return sel==='*'||String(c)===sel}
+  var yarnKg=0;T('yarn').rows.forEach(function(r){if(inSel(g('yarn',r,'كود التوريدة')))yarnKg+=n(g('yarn',r,'وزن الغزل (كجم)'))});
+  var bSup={},knit=0,dye=0;
+  T('batches').rows.forEach(function(r){var b=g('batches',r,'كود الدفعة'),s=g('batches',r,'كود التوريدة (N)');if(b!=='')bSup[b]=s;if(inSel(s)){knit+=n(g('batches',r,'وزن القماش بعد النسيج'));dye+=n(g('batches',r,'وزن القماش بعد الصباغة (دخول مخزن القص)'))}});
+  var cuts=T('cuts').rows.filter(function(r){return inSel(g('cuts',r,'رقم التوريدة'))});
+  var cutNo=cuts.map(function(r){return String(g('cuts',r,'رقم القص'))});
+  var drawKg={};T('draws').rows.forEach(function(r){var c=String(g('draws',r,'رقم القص'));drawKg[c]=(drawKg[c]||0)+n(g('draws',r,'وزن مسحوب (كجم)'))});
+  function sumBy(k,h,filter){var o={};T(k).rows.forEach(function(r){if(filter&&!filter(r))return;var c=String(g(k,r,'رقم القص'));o[c]=(o[c]||0)+n(g(k,r,h))});return o}
+  var pcs={};T('cutlines').rows.forEach(function(r){var c=String(g('cutlines',r,'رقم القص'));pcs[c]=(pcs[c]||0)+n(g('cutlines',r,'عدد القطع = الراقات × الخرط'))});
+  var hallIn=sumBy('hall','مسلم للصالة'),lux=sumBy('hall','لوكس (سليم)'),grade=sumBy('hall','إجمالي الدرجة');
+  var fgLux=sumBy('fg','إجمالي القطع',function(r){return g('fg',r,'الدرجة')==='لوكس'}),fgGr=sumBy('fg','إجمالي القطع',function(r){return g('fg',r,'الدرجة')==='درجة'});
+  function tot(o){var t=0;cutNo.forEach(function(c){t+=o[c]||0});return t}
+  var spread=tot(drawKg),cutPcs=tot(pcs),hIn=tot(hallIn),hLux=tot(lux),hGr=tot(grade),fL=tot(fgLux),fG=tot(fgGr);
+  function pct(a,b){return b>0?(a/b*100).toFixed(1).replace(/\.0$/,'')+'%':'—'}
+  var stages=[
+   {l:'غزل موَرَّد',v:yarnKg,u:'كجم',base:null,ic:'🧶'},
+   {l:'قماش بعد النسيج',v:knit,u:'كجم',base:yarnKg,ic:'🏭',note:'هالك النسيج'},
+   {l:'دخل مخزن القص (بعد الصباغة)',v:dye,u:'كجم',base:knit,ic:'🎨',note:'هالك الصباغة'},
+   {l:'اتسحب للقص',v:spread,u:'كجم',base:dye,ic:'✂️',note:'متبقي في المخزن'},
+   {l:'قطع مقصوصة',v:cutPcs,u:'قطعة',base:null,ic:'📏'},
+   {l:'مسلم للصالة',v:hIn,u:'قطعة',base:cutPcs,ic:'🧵',note:'فرق'},
+   {l:'لوكس / درجة (الصالة)',v:hLux,u:'قطعة لوكس',v2:hGr,base:hIn,ic:'⭐'},
+   {l:'المخزن التام',v:fL,u:'قطعة لوكس',v2:fG,base:hLux,ic:'📦'}
+  ];
+  var mx={kg:Math.max(yarnKg,1),pc:Math.max(cutPcs,1)};
+  var html='<div class="top"><div><h2>تتبع التوريدة</h2><div class="sub">من الغزل لحد المخزن التام</div></div><div class="sp"></div><select class="inp" id="tsup" style="max-width:260px"><option value="*">كل التوريدات</option>'+supplies.map(function(s){return '<option'+(s===sel?' selected':'')+'>'+esc(s)+'</option>'}).join('')+'</select></div>';
+  html+='<div class="card"><h3>مسار الخامة</h3>';
+  stages.forEach(function(s,i){
+    var m=s.u==='كجم'?mx.kg:mx.pc,w=Math.max(2,Math.min(100,s.v/m*100)),rel=s.base!=null?pct(s.v,s.base):'';
+    var lossTxt='';
+    if(s.base!=null&&s.base>0&&s.v<=s.base&&s.note&&s.u==='كجم')lossTxt='<small style="color:var(--mut)"> · '+esc(s.note)+' '+fmtNum(s.base-s.v,1)+' كجم ('+pct(s.base-s.v,s.base)+')</small>';
+    else if(s.base!=null&&s.note&&s.base>0&&s.u==='قطعة')lossTxt='<small style="color:var(--mut)"> · '+esc(s.note)+' '+fmtNum(s.base-s.v,0)+'</small>';
+    html+='<div style="margin:12px 0"><div style="display:flex;justify-content:space-between;gap:8px;font-size:14px"><span>'+s.ic+' '+esc(s.l)+lossTxt+'</span><b>'+fmtNum(s.v,s.u==='كجم'?1:0)+' '+esc(s.u)+(s.v2!=null?' · '+fmtNum(s.v2,0)+' درجة':'')+(rel?' <small style="color:var(--mut)">('+rel+')</small>':'')+'</b></div><div class="bar"><i style="width:'+w.toFixed(1)+'%"></i></div></div>';
+  });
+  html+='</div>';
+  html+='<div class="top" style="margin-top:18px"><div><h3 style="margin:0">القصات من هذه التوريدة ('+cuts.length+')</h3></div></div>';
+  var cols=['رقم القص','الموديل','فرشة (كجم)','قطع','لوكس','درجة','% درجة','متبقي بالصالة','مخزن تام (لوكس)','مخزن تام (درجة)','حالة'];
+  var rows=cuts.slice().reverse().map(function(r){var c=String(g('cuts',r,'رقم القص')),L=lux[c]||0,G=grade[c]||0,rem=(hallIn[c]||0)-L-G,al=[g('cuts',r,'تنبيه التوريدة'),g('cuts',r,'تنبيه المخزن التام'),g('cuts',r,'تنبيه الشريط'),g('cuts',r,'تنبيه الهالك')].filter(function(x){return typeof x==='string'&&x.charAt(0)==='⚠'});
+    return '<tr><td><b>'+esc(c)+'</b></td><td>'+esc(g('cuts',r,'الموديل'))+'</td><td class="n">'+fmtNum(drawKg[c]||0,1)+'</td><td class="n">'+fmtNum(pcs[c]||0,0)+'</td><td class="n">'+fmtNum(L,0)+'</td><td class="n">'+fmtNum(G,0)+'</td><td class="n">'+pct(G,L+G)+'</td><td class="n">'+fmtNum(rem,0)+'</td><td class="n">'+fmtNum(fgLux[c]||0,0)+'</td><td class="n">'+fmtNum(fgGr[c]||0,0)+'</td><td>'+(al.length?'<span class="pill bad">'+esc(al[0])+'</span>':'<span class="pill ok">✓</span>')+'</td></tr>'}).join('');
+  html+='<div class="twrap card" style="padding:0"><table><thead><tr>'+cols.map(function(h){return '<th>'+esc(h)+'</th>'}).join('')+'</tr></thead><tbody>'+rows+'</tbody></table>'+(cuts.length?'':'<div class="empty">مفيش قصات على التوريدة دي لسه</div>')+'</div>';
+  html+='<div class="sub" style="margin-top:10px">الأرقام بتتحسب من الشيت نفسه. الوزن بالكجم والقطع بالعدد، فمفيش نسبة تحويل بين الاتنين.</div>';
+  v.innerHTML=html;
+  document.getElementById('tsup').onchange=function(e){S.traceSup=e.target.value;traceView(v)};
 }
 
 /* ---------- المستخدمون (أدمن) ---------- */
@@ -372,11 +433,11 @@ function usersView(v){
 }
 
 /* ---------- الوضع التجريبي ---------- */
-var demoUsers=[{name:'روكا',role:'أدمن',screens:['dashboard','yarn','batches','cuts','draws','cutlines','ribbing','hall'],level:'تعديل',active:true},
- {name:'محمد',role:'مدير',screens:['dashboard','yarn','batches','cuts','draws','cutlines','ribbing','hall'],level:'تعديل',active:true},
+var demoUsers=[{name:'روكا',role:'أدمن',screens:['dashboard','yarn','batches','cuts','draws','cutlines','ribbing','hall','fg','trace'],level:'تعديل',active:true},
+ {name:'محمد',role:'مدير',screens:['dashboard','yarn','batches','cuts','draws','cutlines','ribbing','hall','fg','trace'],level:'تعديل',active:true},
  {name:'أحمد',role:'محاسب',screens:['dashboard','yarn','batches'],level:'إدخال',active:true},
  {name:'حسن',role:'تسجيل قص',screens:['cuts','draws','cutlines','ribbing'],level:'إدخال',active:true}];
-function demoMe(u){var a=u.role==='أدمن';return{name:u.name,role:u.role,admin:a,level:a?3:({'عرض':1,'إدخال':2,'تعديل':3}[u.level]||1),screens:a?['dashboard','yarn','batches','cuts','draws','cutlines','ribbing','hall']:u.screens}}
+function demoMe(u){var a=u.role==='أدمن';return{name:u.name,role:u.role,admin:a,level:a?3:({'عرض':1,'إدخال':2,'تعديل':3}[u.level]||1),screens:a?['dashboard','yarn','batches','cuts','draws','cutlines','ribbing','hall','fg','trace']:u.screens}}
 function demoFind(n){n=String(n||'').trim();return demoUsers.filter(function(u){return u.name===n&&u.active})[0]}
 var demoDB=null;
 function demoApi(p){
@@ -390,7 +451,7 @@ function demoApi(p){
         var me=demoMe(u);
         function tabs(){var o={},all=me.screens.indexOf('dashboard')>=0;Object.keys(demoDB.tabs).forEach(function(k){if(all||me.screens.indexOf(k)>=0){var t=demoDB.tabs[k];t.max=499;o[k]=JSON.parse(JSON.stringify(t))}});return o}
         function lists(){var t=demoDB.tabs;function c(k,i){var s={};t[k].rows.forEach(function(r){if(r.v[i]!=='')s[r.v[i]]=1});return Object.keys(s)}
-          return{yarnTypes:demoDB.lists.yarnTypes,mainItems:demoDB.lists.mainItems,yarnCodes:c('yarn',0),suppliers:c('yarn',2),batchCodes:c('batches',0),knitters:c('batches',2),dyers:c('batches',8),cutNumbers:c('cuts',1),models:demoDB.lists.models,colors:demoDB.lists.colors,modelCfg:demoDB.lists.modelCfg}}
+          return{yarnTypes:demoDB.lists.yarnTypes,mainItems:demoDB.lists.mainItems,yarnCodes:c('yarn',0),suppliers:c('yarn',2),batchCodes:c('batches',0),knitters:c('batches',2),dyers:c('batches',8),cutNumbers:c('cuts',1),grades:['لوكس','درجة'],batchSupply:(function(){var o={};t.batches.rows.forEach(function(r){if(r.v[0]!=='')o[r.v[0]]=r.v[1]});return o})(),models:demoDB.lists.models,colors:demoDB.lists.colors,modelCfg:demoDB.lists.modelCfg}}
         function add(k,o){var t=demoDB.tabs[k],last=t.rows.length?t.rows[t.rows.length-1].r:1,v=t.headers.map(function(h,i){return t.calc[i]?'':(o[h]==null?'':(isNaN(o[h])||o[h]===''?o[h]:(t.fields.filter(function(f){return f.h===h})[0].t==='num'?Number(o[h]):o[h])))});t.rows.push({r:last+1,v:v})}
         switch(p.action){
           case 'login':return res({ok:true,me:me});
@@ -399,7 +460,7 @@ function demoApi(p){
           case 'update':var t=demoDB.tabs[p.tab];t.rows.forEach(function(r){if(r.r===p.row)t.headers.forEach(function(h,i){if(!t.calc[i]&&h in p.values){var f=t.fields.filter(function(x){return x.h===h})[0];r.v[i]=f.t==='num'&&p.values[h]!==''?Number(p.values[h]):p.values[h]}})});return res({ok:true,data:tabs()[p.tab],lists:lists()});
           case 'remove':t=demoDB.tabs[p.tab];t.rows=t.rows.filter(function(r){return r.r!==p.row});return res({ok:true,data:tabs()[p.tab],lists:lists()});
           case 'addCut':add('cuts',p.cut);p.draws.forEach(function(d){d['رقم القص']=p.cut['رقم القص'];add('draws',d)});p.lines.forEach(function(d){d['رقم القص']=p.cut['رقم القص'];add('cutlines',d)});var T=tabs();return res({ok:true,data:{cuts:T.cuts,draws:T.draws,cutlines:T.cutlines},lists:lists()});
-          case 'adminUsers':return res({ok:true,users:JSON.parse(JSON.stringify(demoUsers)),screens:['dashboard','yarn','batches','cuts','draws','cutlines','ribbing','hall']});
+          case 'adminUsers':return res({ok:true,users:JSON.parse(JSON.stringify(demoUsers)),screens:['dashboard','yarn','batches','cuts','draws','cutlines','ribbing','hall','fg','trace']});
           case 'saveUsers':demoUsers=p.users;return res({ok:true});
         }
         throw new Error('طلب غير معروف');
