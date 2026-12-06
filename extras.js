@@ -45,7 +45,7 @@ window.ERPX={
     var h='<div class="nf-bar"><button data-nf="unread" class="'+(filter==='unread'?'on':'')+'">غير مقروء ('+un+')</button><button data-nf="read" class="'+(filter==='read'?'on':'')+'">مقروء ('+(list.length-un)+')</button><button data-nf="all" class="'+(filter==='all'?'on':'')+'">الكل</button><span class="sp"></span>'+(un?'<button data-nf="markall">✓ تعليم الكل مقروء</button>':'')+'</div>';
     if(!vis.length)return h+'<div class="empty">'+(list.length&&filter==='unread'?'✅ كل التنبيهات مقروءة':'✅ مفيش تنبيهات')+'</div>';
     return h+vis.slice(0,40).map(function(a){var r=!!m[aid(a)];
-      return '<div class="al'+(r?' rd':'')+'"><div>'+(r?'✔️':'⚠️')+'</div><div><b>'+esc(ERP.SCREENS[a.tab].t)+' · '+esc(a.key)+'</b>'+esc(String(a.t).replace(/^⚠\s*/,''))+'<br><span>'+esc(a.h)+'</span></div><button class="nf-t" data-nid="'+esc(aid(a))+'">'+(r?'↩ غير مقروء':'✓ مقروء')+'</button></div>'}).join('');
+      return '<div class="al'+(r?' rd':'')+'"><div>'+(r?'✔️':'⚠️')+'</div><div><b>'+esc((ERP.SCREENS[a.tab]||{t:a.tab}).t)+' · '+esc(a.key)+'</b>'+esc(String(a.t).replace(/^⚠\s*/,''))+'<br><span>'+esc(a.h)+'</span></div><button class="nf-t" data-nid="'+esc(aid(a))+'">'+(r?'↩ غير مقروء':'✓ مقروء')+'</button></div>'}).join('');
   }
 };
 document.addEventListener('click',function(e){
@@ -77,7 +77,7 @@ function openSearch(){
           var key=r.v[tab.headers.indexOf(tab.key)];
           out.push({k:k,key:key,hit:hit})}})});
     if(!out.length){res.innerHTML='<div class="gs-empty">مفيش نتائج</div>';return}
-    res.innerHTML=out.slice(0,80).map(function(o,i){return '<button class="gs-r" data-i="'+i+'"><b><span class="gs-tag">'+esc(ERP.SCREENS[o.k].t)+'</span>'+esc(o.key)+'</b><small>'+esc(o.hit)+'</small></button>'}).join('')+(out.length>80?'<div class="gs-empty">وفيه '+(out.length-80)+' نتيجة تانية، حددي البحث أكتر</div>':'');
+    res.innerHTML=out.slice(0,80).map(function(o,i){return '<button class="gs-r" data-i="'+i+'"><b><span class="gs-tag">'+esc((ERP.SCREENS[o.k]||{t:o.k}).t)+'</span>'+esc(o.key)+'</b><small>'+esc(o.hit)+'</small></button>'}).join('')+(out.length>80?'<div class="gs-empty">وفيه '+(out.length-80)+' نتيجة تانية، حددي البحث أكتر</div>':'');
     Array.prototype.forEach.call(res.querySelectorAll('.gs-r'),function(b){b.onclick=function(){var o=out[Number(b.getAttribute('data-i'))];close();ERP.go(o.k,inp.value.trim())}});
   }
   inp.oninput=run;inp.focus();

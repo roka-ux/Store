@@ -24,6 +24,7 @@ var SUMMARY={
   deliv:['التاريخ','رقم القص','الصنف','اللون','المقاس','لوكس','عيب تشغيل','هالك','ريجا','صباغة','نسيج','إجمالي','تحقق'],
   fg:['التاريخ','رقم القص','الصنف','المقاس','الدرجة','عدد الكراتين','قطع سايبة','إجمالي القطع','تحقق']
 };
+function scr(k){return SCREENS[k]||{t:String(k==null?'':k),ic:'•'}}
 var LEVELS=['','عرض','إدخال','تعديل'];
 var S={me:null,pw:'',data:{},lists:{},screen:null,q:'',onlyAlerts:false,loading:false,limit:50};
 window.ERP={S:S,SCREENS:SCREENS,alertsOf:alertsOf,render:function(){render()},go:function(k,q){S.screen=k;S.q=q||'';S.onlyAlerts=false;S.limit=50;render();window.scrollTo(0,0)}};
@@ -76,8 +77,26 @@ function loadAll(){
   if(hit&&hit.data&&hit.me){S.data=hit.data;S.lists=hit.lists||{};S.me=hit.me;S.loading=false;S.refreshing=true}
   else{S.loading=true}
   var t0=performance.now();document.body.classList.add('refreshing');render();
-  return api('all',{user:S.me.name,pin:S.pw}).then(function(j){S.data=j.data;S.lists=j.lists;S.me=j.me;S.ms=j.ms;S.rt=Math.round(performance.now()-t0);S.loading=false;S.refreshing=false;document.body.classList.remove('refreshing');
-    if(!DEMO){try{localStorage.setItem(cacheKey(),JSON.stringify({data:j.data,lists:j.lists,me:j.me}))}catch(e){}}render()}).catch(function(e){document.body.classList.remove('refreshing');S.loading=false;S.refreshing=false;toast(e.message,1);render()});
+  return api('all',{user:S.me.name,pin:S.pw}).then(function(j){
+    S.me=j.me||S.me;S.lists=j.lists||{};S.ms=j.ms;S.rt=Math.round(performance.now()-t0);
+    var data=j.data||{},unknown=[];
+    Object.keys(data).forEach(function(k){if(!SCREENS[k]){unknown.push(k);delete data[k]}});
+    S.data=data;
+    var missing=['hall','deliv'].filter(function(k){return !data[k]});
+    S.warn='';
+    if(j.v==null||Number(j.v)<9){
+      S.warn='نسخة Apps Script اللي على السيرفر قديمة (مش النسخة 9). اعملي Deploy لنسخة جديدة من Code.gs الجديد وبعدها حدّثي الصفحة. لحد ساعتها بعض الشاشات ممكن تبان فاضية.';
+    }else if(unknown.length){
+      S.warn='السيرفر بيرجع شاشات مش موجودة في الموقع ('+unknown.join('، ')+'). اتأكدي إن ملفات الموقع كلها اترفعت مع بعض.';
+    }else if(missing.length&&(S.me.screens||[]).indexOf('hall')>=0){
+      S.warn='السيرفر مش بيرجع شاشة '+missing.join(' و ')+'. غالباً تبويبات النسخة 9 مش متعملها تركيب (installV9).';
+    }
+    S.loading=false;S.refreshing=false;document.body.classList.remove('refreshing');
+    if(!DEMO){try{localStorage.setItem(cacheKey(),JSON.stringify({data:j.data,lists:j.lists,me:j.me}))}catch(e){}}render()}).catch(function(e){document.body.classList.remove('refreshing');S.loading=false;S.refreshing=false;
+    var msg=String(e&&e.message||e);
+    if(msg.indexOf('التبويب غير موجود')>=0){S.warn='تبويبات النسخة 9 لسه مش موجودة في الشيت ('+msg+'). شغلي installV9 من ملف Install.gs الأول، وبعدها حدّثي الصفحة.'}
+    else if(msg.indexOf('غير مسجل')<0){S.warn=S.warn||('مشكلة في الاتصال بالسيرفر: '+msg)}
+    toast(msg,1);render()});
 }
 function applyResult(j){
   if(j.data){if(j.data.headers)S.data[S.cur]=j.data;else Object.keys(j.data).forEach(function(k){S.data[k]=j.data[k]})}
@@ -122,16 +141,23 @@ function navItems(){
 function render(){
   if(!S.me)return;
   var items=navItems(),al=window.ERPX?ERPX.unread(alertsOf().list):alertsOf().list.length;
-  var nav=items.map(function(k){return '<button data-s="'+k+'" class="'+(S.screen===k?'on':'')+'"><span class="ic">'+SCREENS[k].ic+'</span><span>'+SCREENS[k].t+'</span>'+(k==='dashboard'&&al?'<span class="badge">'+al+'</span>':'')+'</button>'}).join('');
-  var mnav=items.map(function(k){return '<button data-s="'+k+'" class="'+(S.screen===k?'on':'')+'"><span class="ic">'+SCREENS[k].ic+'</span>'+SCREENS[k].t+'</button>'}).join('');
+  var nav=items.map(function(k){return '<button data-s="'+k+'" class="'+(S.screen===k?'on':'')+'"><span class="ic">'+scr(k).ic+'</span><span>'+scr(k).t+'</span>'+(k==='dashboard'&&al?'<span class="badge">'+al+'</span>':'')+'</button>'}).join('');
+  var mnav=items.map(function(k){return '<button data-s="'+k+'" class="'+(S.screen===k?'on':'')+'"><span class="ic">'+scr(k).ic+'</span>'+scr(k).t+'</button>'}).join('');
   $app.innerHTML='<div class="shell"><aside class="side"><div class="brand"><img class="brand-img" src="logo-white.png" alt="Roka Cotton">'+esc(CFG.APP_NAME||'نظام متابعة التشغيل')+'</div><nav class="nav">'+nav+'</nav>'
    +'<div class="me"><div class="avatar grad">'+esc(S.me.name.charAt(0))+'</div><div><div class="n">'+esc(S.me.name)+'</div><div class="r">'+esc(S.me.role||'')+'</div></div><button class="out" id="lo" title="خروج">⏻</button></div></aside>'
    +'<main class="main"><div class="mtop"><img class="mtop-img" src="logo.png" alt="Roka Cotton"><b>'+esc(S.me.name)+'</b><button class="out" id="lo2">⏻</button></div><div id="view"></div></main></div><nav class="mnav">'+mnav+'</nav>';
   Array.prototype.forEach.call($app.querySelectorAll('[data-s]'),function(b){b.onclick=function(){S.screen=b.getAttribute('data-s');S.q='';S.onlyAlerts=false;S.limit=50;render();window.scrollTo(0,0)}});
   document.getElementById('lo').onclick=logout;document.getElementById('lo2').onclick=logout;
   var v=document.getElementById('view');
-  if(S.loading){v.innerHTML='<div class="spin">جاري التحميل...</div>';return}
-  if(S.screen==='dashboard')dashView(v);else if(S.screen==='users')usersView(v);else if(S.screen==='trace')traceView(v);else if(S.screen==='hall')hallView(v);else tableView(v,S.screen);
+  var wb=S.warn?'<div class="card" style="border-right:4px solid #f59e0b;background:#fffbeb;margin-bottom:14px"><b>⚠ '+esc(S.warn)+'</b></div>':'';
+  if(S.loading){v.innerHTML=wb+'<div class="spin">جاري التحميل...</div>';return}
+  try{
+    if(S.screen==='dashboard')dashView(v);else if(S.screen==='users')usersView(v);else if(S.screen==='trace')traceView(v);else if(S.screen==='hall')hallView(v);else tableView(v,S.screen);
+    if(wb)v.insertAdjacentHTML('afterbegin',wb);
+  }catch(err){
+    v.innerHTML=wb+'<div class="card"><h3>حصل خطأ في عرض الشاشة</h3><div class="err">'+esc(err&&err.message||err)+'</div>'
+      +'<div class="hint" style="margin-top:10px">أغلب السبب إن نسخة Apps Script اللي على السيرفر قديمة أو مش متعمولها Deploy. الخطوات: الشيت &gt; Extensions &gt; Apps Script &gt; امسحي الكود والصقي Code.gs الجديد &gt; احفظي &gt; Deploy &gt; Manage deployments &gt; Edit &gt; Version: New version &gt; Deploy. وبعدين تحديث الصفحة (Ctrl+F5).</div></div>';
+  }
 }
 
 /* ---------- لوحة المتابعة ---------- */
@@ -155,7 +181,7 @@ function dashView(v){
   var mx=Math.max(yarn,1);
   function prow(l,n){return '<div class="row"><span>'+l+'</span><div class="bar"><i style="width:'+Math.min(100,n/mx*100)+'%"></i></div><span class="num">'+fmtNum(n,0)+'</span></div>'}
   html+='<div class="grid2"><div class="card"><h3>رحلة الغزل (كجم)</h3><div class="pipe">'+prow('غزل مورد',yarn)+prow('مرسل للنسيج',sent)+prow('بعد النسيج',knit)+prow('بعد الصباغة',dye)+prow('مقصوص',cutw)+'</div></div>';
-  html+='<div class="card"><h3>التنبيهات</h3><div class="alist">'+(window.ERPX?ERPX.alertsHtml(A.list):(A.list.length?A.list.slice(0,30).map(function(a){return '<div class="al"><div>⚠️</div><div><b>'+esc(SCREENS[a.tab].t)+' · '+esc(a.key)+'</b>'+esc(a.t.replace(/^⚠\s*/,''))+'<br><span>'+esc(a.h)+'</span></div></div>'}).join(''):'<div class="empty">✅ مفيش تنبيهات</div>'))+'</div></div></div>';
+  html+='<div class="card"><h3>التنبيهات</h3><div class="alist">'+(window.ERPX?ERPX.alertsHtml(A.list):(A.list.length?A.list.slice(0,30).map(function(a){return '<div class="al"><div>⚠️</div><div><b>'+esc(scr(a.tab).t)+' · '+esc(a.key)+'</b>'+esc(a.t.replace(/^⚠\s*/,''))+'<br><span>'+esc(a.h)+'</span></div></div>'}).join(''):'<div class="empty">✅ مفيش تنبيهات</div>'))+'</div></div></div>';
   // جدول التوريدات
   var rows=Y.rows.map(function(r){var g=function(h){return r.v[ci(Y,h)]};var st=statusOf(Y,r);
     return '<tr><td><b>'+esc(g('كود التوريدة'))+'</b></td><td>'+esc(g('الخطة المستهدفة'))+'</td><td class="n">'+fmt('',g('وزن الغزل (كجم)'))+'</td><td class="n">'+fmt('',g('المقصوص في القص (كجم)'))+'</td><td class="n">'+fmt('',g('رصيد مخزن القص'))+'</td><td class="n">'+fmt('',g('الفرق (غزل - محسوب)'))+'</td><td>'+pill(st)+'</td></tr>'}).join('');
@@ -639,7 +665,7 @@ function usersView(v){
   api('adminUsers').then(function(j){
     var us=j.users,sc=j.screens;
     function draw(){
-      var rows=us.map(function(u,i){return '<tr data-i="'+i+'"><td><b>'+esc(u.name)+'</b></td><td>'+esc(u.role)+'</td><td>'+u.screens.map(function(s){return '<span class="tag">'+esc(SCREENS[s]?SCREENS[s].t:s)+'</span>'}).join(' ')+'</td><td>'+esc(u.level)+'</td><td>'+(u.active?'<span class="pill ok">مفعّل</span>':'<span class="pill mut">موقوف</span>')+'</td></tr>'}).join('');
+      var rows=us.map(function(u,i){return '<tr data-i="'+i+'"><td><b>'+esc(u.name)+'</b></td><td>'+esc(u.role)+'</td><td>'+u.screens.map(function(s){return '<span class="tag">'+esc(scr(s).t)+'</span>'}).join(' ')+'</td><td>'+esc(u.level)+'</td><td>'+(u.active?'<span class="pill ok">مفعّل</span>':'<span class="pill mut">موقوف</span>')+'</td></tr>'}).join('');
       v.innerHTML='<div class="top"><div><h2>المستخدمون والصلاحيات</h2><div class="sub">كل اسم بيدخل بيفتح الشاشات اللي حددتيها له بس. كلمة سر الأدمن بتتسجل في إعدادات الـ Apps Script (ADMIN_PASSWORD).</div></div><div class="sp"></div><button class="btn pri sm" id="nu">＋ مستخدم</button></div>'
        +'<div class="twrap desk card" style="padding:0"><table><thead><tr><th>الاسم</th><th>الدور</th><th>الشاشات</th><th>الصلاحية</th><th>الحالة</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
        +'<div class="cards">'+us.map(function(u,i){return '<div class="rc" data-i="'+i+'"><div class="h"><span>'+esc(u.name)+'</span><span class="tag">'+esc(u.role)+'</span></div><div class="kv"><span>الصلاحية</span><b>'+esc(u.level)+'</b></div><div class="kv"><span>الشاشات</span><b>'+u.screens.length+'</b></div></div>'}).join('')+'</div>';
@@ -652,7 +678,7 @@ function usersView(v){
       var h='<div class="fg"><div class="field"><label>الاسم (اللي هيكتبه عند الدخول)</label><input class="inp" id="'+id+'n" value="'+esc(u.name)+'"></div><div class="field"><label>الدور (اكتبي «أدمن» لصلاحية كاملة)</label><input class="inp" id="'+id+'r" value="'+esc(u.role)+'"></div>'
        +'<div class="field"><label>الصلاحية</label><select class="inp" id="'+id+'l">'+['عرض','إدخال','تعديل'].map(function(x){return '<option'+(x===u.level?' selected':'')+'>'+x+'</option>'}).join('')+'</select></div>'
        +'<div class="field"><label>الحالة</label><select class="inp" id="'+id+'a"><option value="1"'+(u.active?' selected':'')+'>مفعّل</option><option value="0"'+(u.active?'':' selected')+'>موقوف</option></select></div></div>'
-       +'<div class="sec">الشاشات المسموحة</div><div class="fg">'+sc.map(function(s){return '<label class="chk"><input type="checkbox" data-s="'+s+'" '+(u.screens.indexOf(s)>=0?'checked':'')+'> '+esc(SCREENS[s].t)+'</label>'}).join('')+'</div>'
+       +'<div class="sec">الشاشات المسموحة</div><div class="fg">'+sc.map(function(s){return '<label class="chk"><input type="checkbox" data-s="'+s+'" '+(u.screens.indexOf(s)>=0?'checked':'')+'> '+esc(scr(s).t)+'</label>'}).join('')+'</div>'
        +'<div class="hint">«عرض» يشوف بس · «إدخال» يضيف · «تعديل» يضيف ويعدل ويمسح. الأدمن يشوف كل حاجة.</div>';
       var m,save=btn('حفظ','pri',function(){
         var nu={name:m.querySelector('#'+id+'n').value.trim(),role:m.querySelector('#'+id+'r').value.trim()||'موظف',level:m.querySelector('#'+id+'l').value,active:m.querySelector('#'+id+'a').value==='1',
@@ -685,7 +711,7 @@ function demoApi(p){
     setTimeout(function(){
       try{
         if(!demoDB)demoDB=JSON.parse(JSON.stringify(window.DEMO_DATA));
-        if(p.action==='check'){var u=demoFind(p.user);if(!u)return res({ok:false,error:'الاسم غير مسجل. اتأكدي من كتابته زي ما هو عند الأدمن.'});return res({ok:true,name:u.name,role:u.role,needsPassword:u.role==='أدمن'})}
+        if(p.action==='check'){var u=demoFind(p.user);if(!u)return res({ok:false,error:'الاسم غير مسجل. اتأكدي من كتابته زي ما هو عند الأدمن.'});return res({ok:true,v:9,name:u.name,role:u.role,needsPassword:u.role==='أدمن'})}
         var u=demoFind(p.user||(S.me&&S.me.name));if(!u)throw new Error('الاسم غير مسجل');
         if(u.role==='أدمن'&&(p.pin!=null?p.pin:S.pw)!=='demo')throw new Error('كلمة السر غير صحيحة (في التجريبي: demo)');
         var me=demoMe(u);
@@ -702,8 +728,8 @@ function demoApi(p){
           t.rows.push({r:last+1,v:v});return last+1}
         function del(k,rows){var t=demoDB.tabs[k];t.rows=t.rows.filter(function(r){return rows.indexOf(r.r)<0})}
         switch(p.action){
-          case 'login':return res({ok:true,me:me});
-          case 'all':return res({ok:true,me:me,data:tabs(),lists:lists()});
+          case 'login':return res({ok:true,v:9,me:me});
+          case 'all':return res({ok:true,v:9,me:me,data:tabs(),lists:lists()});
           case 'add':p.rows.forEach(function(o){add(p.tab,o)});return res({ok:true,data:tabs()[p.tab],lists:lists()});
           case 'update':var t=demoDB.tabs[p.tab];t.rows.forEach(function(r){if(r.r===p.row)t.headers.forEach(function(h,i){if(!t.calc[i]&&h in p.values){var f=t.fields.filter(function(x){return x.h===h})[0];r.v[i]=f&&f.t==='num'&&p.values[h]!==''?Number(p.values[h]):p.values[h]}})});return res({ok:true,data:tabs()[p.tab],lists:lists()});
           case 'remove':del(p.tab,[p.row]);return res({ok:true,data:tabs()[p.tab],lists:lists()});
