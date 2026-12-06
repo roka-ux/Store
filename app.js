@@ -10,22 +10,18 @@ var SCREENS={
   yarn:{t:'الغزل',ic:'🧶'},
   batches:{t:'النسيج والصباغة',ic:'🏭'},
   cuts:{t:'القص',ic:'✂️'},
-  draws:{t:'سحب القص',ic:'📦'},
-  cutlines:{t:'بنود القص',ic:'📏'},
-  ribbing:{t:'الشريط',ic:'🎀'},
   hall:{t:'الصالة',ic:'🧵'},
+  deliv:{t:'سجل التسليمات',ic:'🚚'},
   fg:{t:'المخزن التام',ic:'📦'},
   trace:{t:'تتبع التوريدة',ic:'🔎'},
   users:{t:'المستخدمون',ic:'👥'}
 };
 var SUMMARY={
-  yarn:['كود التوريدة','تاريخ التوريد','المورد','نوع الخامة','وزن الغزل (كجم)','رصيد مخزن القص','مطابقة التوريدة'],
-  batches:['كود الدفعة','كود التوريدة (N)','وزن القماش بعد النسيج','وزن القماش بعد الصباغة (دخول مخزن القص)','رصيد مخزن القص','تنبيه النسيج','تنبيه الصباغة','تنبيه الرصيد'],
-  cuts:['تاريخ القص','رقم القص','الموديل','رقم التوريدة','وزن الفرشة الكلي (من السحب)','إجمالي القطع (تلقائي)','لوكس (قطع)','درجة (قطع)','مستلم المخزن التام (قطع)','تنبيه الشريط','تنبيه الهالك','تنبيه التوريدة','تنبيه المخزن التام'],
-  draws:['رقم القص','كود الدفعة (F)','وزن مسحوب (كجم)','تحقق'],
-  cutlines:['رقم القص','الصنف','اللون','المقاس','عدد القطع = الراقات × الخرط','تحقق الرقم'],
-  ribbing:['رقم القص','تاريخ','وزن الشريط المقصوص (كجم)','عدد قطع الشريط الناتجة','تحقق'],
-  hall:['التاريخ','رقم القص','الصنف','المقاس','مسلم للصالة','لوكس (سليم)','إجمالي الدرجة','المتبقي في الصالة','لوكس في المخزن التام','درجة في المخزن التام','تنبيه','تنبيه المخزن التام'],
+  yarn:['كود التوريدة','تاريخ التوريد','المورد','نوع الخامة','وزن الغزل (كجم)','رصيد مخزن القص','المقصوص في القص (كجم)','مطابقة التوريدة'],
+  batches:['كود الدفعة','كود التوريدة (N)','وزن القماش بعد النسيج','وزن القماش بعد الصباغة (دخول مخزن القص)','تنبيه النسيج','تنبيه الصباغة','تنبيه الرصيد'],
+  cuts:['تاريخ القص','رقم القص','رقم التوريدة','الصنف','الموديل','اللون','المقاس','عدد الراقات','عدد الخرط','إجمالي القطع','الوزن (كجم)','نسبة الهالك','نسبة الشريط','فرق حساب القطع','تنبيه الهالك','تنبيه الشريط','تنبيه الكمية'],
+  hall:['تاريخ الدخول','رقم القص','الصنف','اللون','المقاس','الموديل','كمية القص (قطعة)','المستلم للصالة','لوكس','إجمالي الدرجة','متبقي للتسليم','الحالة','تنبيه'],
+  deliv:['التاريخ','رقم القص','الصنف','اللون','المقاس','لوكس','عيب تشغيل','هالك','ريجا','صباغة','نسيج','إجمالي','تحقق'],
   fg:['التاريخ','رقم القص','الصنف','المقاس','الدرجة','عدد الكراتين','قطع سايبة','إجمالي القطع','تحقق']
 };
 var LEVELS=['','عرض','إدخال','تعديل'];
@@ -46,6 +42,10 @@ function fmt(h,v){
 }
 function toast(m,bad){var t=el('<div class="toast'+(bad?' bad':'')+'">'+esc(m)+'</div>');document.getElementById('toasts').appendChild(t);setTimeout(function(){t.remove()},3200)}
 function ci(tab,h){return tab.headers.indexOf(h)}
+function gv(tab,r,h){if(!tab)return '';var i=ci(tab,h);return i<0?'':r.v[i]}
+function num(x){x=String(x==null?'':x).replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d)}).replace(/٫/g,'.').replace(/,/g,'');var n=Number(x);return isNaN(n)?0:n}
+function norm(x){return String(x==null?'':x).toLowerCase().replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim()}
+function pctTxt(x){return (x*100).toFixed(1).replace(/\.0$/,'')+'%'}
 function sum(tab,h){if(!tab)return 0;var i=ci(tab,h);if(i<0)return 0;return tab.rows.reduce(function(a,r){return a+(Number(r.v[i])||0)},0)}
 function statusOf(tab,r){
   var worst=null,txt='';
@@ -131,7 +131,7 @@ function render(){
   document.getElementById('lo').onclick=logout;document.getElementById('lo2').onclick=logout;
   var v=document.getElementById('view');
   if(S.loading){v.innerHTML='<div class="spin">جاري التحميل...</div>';return}
-  if(S.screen==='dashboard')dashView(v);else if(S.screen==='users')usersView(v);else if(S.screen==='trace')traceView(v);else tableView(v,S.screen);
+  if(S.screen==='dashboard')dashView(v);else if(S.screen==='users')usersView(v);else if(S.screen==='trace')traceView(v);else if(S.screen==='hall')hallView(v);else tableView(v,S.screen);
 }
 
 /* ---------- لوحة المتابعة ---------- */
@@ -140,7 +140,7 @@ function dashView(v){
   var Y=S.data.yarn,B=S.data.batches,C=S.data.cuts;
   if(!Y){v.innerHTML='<div class="empty">مفيش بيانات</div>';return}
   var A=alertsOf();
-  var yarn=sum(Y,'وزن الغزل (كجم)'),sent=sum(B,'وزن الغزل المرسل'),knit=sum(B,'وزن القماش بعد النسيج'),dye=sum(B,'وزن القماش بعد الصباغة (دخول مخزن القص)'),cutw=sum(C,'وزن الفرشة الكلي (من السحب)');
+  var yarn=sum(Y,'وزن الغزل (كجم)'),sent=sum(B,'وزن الغزل المرسل'),knit=sum(B,'وزن القماش بعد النسيج'),dye=sum(B,'وزن القماش بعد الصباغة (دخول مخزن القص)'),cutw=sum(C,'الوزن (كجم)');
   var html='<div class="top"><div><h2>لوحة متابعة المصنع</h2><div class="sub">أهلاً '+esc(S.me.name)+'، دي صورة لحظية من الشيت'+(S.rt?' <small style="color:#9aa6bd">· التحميل '+(S.rt/1000).toFixed(1)+' ث'+(S.ms!=null?' (منها '+(S.ms/1000).toFixed(1)+' ث قراءة الشيت)':'')+'</small>':'')+'</div></div><div class="sp"></div><button class="btn sec sm" id="rf">↻ تحديث</button></div>';
   html+='<div class="kpis">'
    +kpi('إجمالي الغزل المورد',fmtNum(yarn,0),'كجم','🧶','hero')
@@ -149,16 +149,16 @@ function dashView(v){
    +kpi('رصيد مخزن القص',fmtNum(sum(B,'رصيد مخزن القص'),0),'كجم','📦')
    +kpi('تحت التشغيل',fmtNum(sum(B,'تحت التشغيل (كجم)'),0),'كجم','⏳')
    +kpi('وزن الفرشة الكلي',fmtNum(cutw,0),'كجم','✂️')
-   +kpi('إجمالي القطع',fmtNum(sum(C,'إجمالي القطع (تلقائي)'),0),'قطعة','👕')
+   +kpi('إجمالي القطع',fmtNum(sum(C,'إجمالي القطع'),0),'قطعة','👕')
    +kpi('تنبيهات تحتاج مراجعة',(window.ERPX?ERPX.unread(A.list):A.list.length),A.info?('+ '+A.info+' ملحوظة'):'',A.list.length?'⚠️':'✅','alert '+(A.list.length?'':'ok'))
    +'</div>';
   var mx=Math.max(yarn,1);
   function prow(l,n){return '<div class="row"><span>'+l+'</span><div class="bar"><i style="width:'+Math.min(100,n/mx*100)+'%"></i></div><span class="num">'+fmtNum(n,0)+'</span></div>'}
-  html+='<div class="grid2"><div class="card"><h3>رحلة الغزل (كجم)</h3><div class="pipe">'+prow('غزل مورد',yarn)+prow('مرسل للنسيج',sent)+prow('بعد النسيج',knit)+prow('بعد الصباغة',dye)+prow('مسحوب للقص',cutw)+'</div></div>';
+  html+='<div class="grid2"><div class="card"><h3>رحلة الغزل (كجم)</h3><div class="pipe">'+prow('غزل مورد',yarn)+prow('مرسل للنسيج',sent)+prow('بعد النسيج',knit)+prow('بعد الصباغة',dye)+prow('مقصوص',cutw)+'</div></div>';
   html+='<div class="card"><h3>التنبيهات</h3><div class="alist">'+(window.ERPX?ERPX.alertsHtml(A.list):(A.list.length?A.list.slice(0,30).map(function(a){return '<div class="al"><div>⚠️</div><div><b>'+esc(SCREENS[a.tab].t)+' · '+esc(a.key)+'</b>'+esc(a.t.replace(/^⚠\s*/,''))+'<br><span>'+esc(a.h)+'</span></div></div>'}).join(''):'<div class="empty">✅ مفيش تنبيهات</div>'))+'</div></div></div>';
   // جدول التوريدات
   var rows=Y.rows.map(function(r){var g=function(h){return r.v[ci(Y,h)]};var st=statusOf(Y,r);
-    return '<tr><td><b>'+esc(g('كود التوريدة'))+'</b></td><td>'+esc(g('الخطة المستهدفة'))+'</td><td class="n">'+fmt('',g('وزن الغزل (كجم)'))+'</td><td class="n">'+fmt('',g('المقصوص: قطع+شريط+هالك'))+'</td><td class="n">'+fmt('',g('رصيد مخزن القص'))+'</td><td class="n">'+fmt('',g('الفرق (غزل - محسوب)'))+'</td><td>'+pill(st)+'</td></tr>'}).join('');
+    return '<tr><td><b>'+esc(g('كود التوريدة'))+'</b></td><td>'+esc(g('الخطة المستهدفة'))+'</td><td class="n">'+fmt('',g('وزن الغزل (كجم)'))+'</td><td class="n">'+fmt('',g('المقصوص في القص (كجم)'))+'</td><td class="n">'+fmt('',g('رصيد مخزن القص'))+'</td><td class="n">'+fmt('',g('الفرق (غزل - محسوب)'))+'</td><td>'+pill(st)+'</td></tr>'}).join('');
   html+='<div class="card" style="margin-bottom:16px"><h3>متابعة كل توريدة غزل</h3><div class="twrap"><table><thead><tr><th>التوريدة</th><th>الخطة</th><th class="n">الغزل</th><th class="n">مقصوص</th><th class="n">رصيد المخزن</th><th class="n">الفرق</th><th>المطابقة</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
   // حسب النوع
   var by={};Y.rows.forEach(function(r){var t=r.v[ci(Y,'نوع الخامة')]||'غير محدد';by[t]=(by[t]||0)+(Number(r.v[ci(Y,'وزن الغزل (كجم)')])||0)});
@@ -216,7 +216,9 @@ function listFor(t){var m=/^(?:select|combo):(.+)$/.exec(t);return m?(S.lists[m[
 var uid=0;
 function inputHtml(f,val,id){
   var t=f.t,l=listFor(t),req=f.h===S.data[S.cur].key;
-  if(/^select:/.test(t))return '<select class="inp" id="'+id+'"><option value=""></option>'+(l||[]).map(function(x){return '<option'+(x===val?' selected':'')+'>'+esc(x)+'</option>'}).join('')+'</select>';
+  if(/^select:/.test(t)){
+    if(/^select:(items|mainItems)$/.test(t)){var dl2='dl'+id;return '<input class="inp" id="'+id+'" list="'+dl2+'" value="'+esc(val==null?'':val)+'" autocomplete="off" placeholder="اكتبي للبحث..."><datalist id="'+dl2+'">'+(l||[]).map(function(x){return '<option value="'+esc(x)+'">'}).join('')+'</datalist>'}
+    return '<select class="inp" id="'+id+'"><option value=""></option>'+(l||[]).map(function(x){return '<option'+(x===val?' selected':'')+'>'+esc(x)+'</option>'}).join('')+'</select>';}
   if(/^combo:/.test(t)){var dl='dl'+id;return '<input class="inp" id="'+id+'" list="'+dl+'" value="'+esc(val==null?'':val)+'" autocomplete="off"><datalist id="'+dl+'">'+(l||[]).map(function(x){return '<option value="'+esc(x)+'">'}).join('')+'</datalist>'}
   if(t==='date')return '<input class="inp" type="date" id="'+id+'" value="'+esc(val||'')+'">';
   if(t==='num')return '<input class="inp" type="text" inputmode="decimal" id="'+id+'" value="'+esc(val==null?'':val)+'">';
@@ -290,60 +292,293 @@ function bulkModal(k){
 }
 /* قص كامل */
 function cutModal(){
-  var C=S.data.cuts,D=S.data.draws,L=S.data.cutlines;
-  if(!C||!D||!L){toast('محتاج صلاحية على القص وسحب القص وبنود القص',1);return}
-  S.cur='cuts';var id='c'+(++uid);
-  var cf=C.fields,cfOrder=cf.map(function(f,i){return i}).sort(function(a,b){return (cf[b].h==='رقم التوريدة')-(cf[a].h==='رقم التوريدة')});
-  var dB=D.fields.filter(function(f){return f.h!=='رقم القص'}),lB=L.fields.filter(function(f){return f.h!=='رقم القص'});
-  function lineHtml(fs,tag,i,pcs){return '<div class="ln" style="grid-template-columns:'+fs.map(function(){return '1fr'}).join(' ')+(pcs?' 80px':'')+' 34px">'+fs.map(function(f,j){return inputHtml(f,'',id+tag+i+'_'+j).replace('class="inp"','class="inp" placeholder="'+esc(f.h)+'" data-h="'+esc(f.h)+'"')}).join('')+(pcs?'<span class="pcs" title="عدد القطع">0</span>':'')+'<button type="button" class="rm" style="border:0;background:none;color:var(--bad);font-size:18px">✕</button></div>'}
-  var h='<div class="hint">القص الواحد موديل واحد. سجلي بيانات القص، وبعدها الدفعات المسحوبة، وبعدها البنود (صنف ولون ومقاس). عدد القطع = الراقات × الخرط ويتحسب لوحده.</div><div class="sec">① بيانات القص</div><div class="fg">'+cfOrder.map(function(i){var f=cf[i];return '<div class="field"><label>'+esc(f.h)+(f.h===C.key||f.h==='الموديل'||f.h==='رقم التوريدة'?' <span class="reqs">*</span>':'')+'</label>'+inputHtml(f,f.t==='date'?today():'',id+'h'+i)+'</div>'}).join('')+'</div>'
-   +'<div class="sec">② الدفعات المسحوبة <small>(من نفس التوريدة بس · كود الدفعة ووزن المسحوب)</small></div><div class="lines" id="'+id+'d">'+lineHtml(dB,'d',0,false)+'</div><button class="btn sec sm" type="button" id="'+id+'da" style="margin-top:8px">＋ دفعة</button>'
-   +'<div class="sec">③ البنود <small>(الصنف · اللون · المقاس · الراقات · الخرط)</small></div><div class="lines" id="'+id+'l">'+lineHtml(lB,'l',0,true)+'</div><button class="btn sec sm" type="button" id="'+id+'la" style="margin-top:8px">＋ بند</button>'
-   +'<div class="cutsum" id="'+id+'s"></div>';
+  var C=S.data.cuts;
+  if(!C){toast('محتاج صلاحية على القص',1);return}
+  S.cur='cuts';
+  var id='c'+(++uid);
+  var models=S.lists.models||[],items=S.lists.items||[],colors=S.lists.colors||[];
+  function fld(lab,inner,req,full){return '<div class="field'+(full?' full':'')+'"><label>'+esc(lab)+(req?' <span class="reqs">*</span>':'')+'</label>'+inner+'</div>'}
+  function lineHtml(){
+    return '<div class="ln" style="grid-template-columns:1.5fr .85fr .7fr .65fr .65fr .65fr 1fr 62px 34px">'
+     +'<input class="inp" data-f="item" list="'+id+'it" placeholder="الصنف" autocomplete="off">'
+     +'<input class="inp" data-f="color" list="'+id+'cl" placeholder="اللون" autocomplete="off">'
+     +'<select class="inp" data-f="size"></select>'
+     +'<input class="inp" data-f="layers" inputmode="decimal" placeholder="الراقات">'
+     +'<input class="inp" data-f="lays" inputmode="decimal" placeholder="الخرط">'
+     +'<input class="inp" data-f="rolls" inputmode="decimal" placeholder="الاتواب">'
+     +'<input class="inp" data-f="note" placeholder="رسالة">'
+     +'<span class="pcs" title="عدد القطع">0</span>'
+     +'<button class="rm" type="button">✕</button></div>';
+  }
+  var h='<div class="hint">القص الواحد = وزن واحد، وممكن يحتوي أكتر من صنف/لون/مقاس. عدد القطع = الراقات × الخرط.</div>'
+   +'<div class="sec">① بيانات القص</div><div class="fg">'
+   +fld('رقم القص','<input class="inp" id="'+id+'no" autocomplete="off">',1)
+   +fld('تاريخ القص','<input class="inp" type="date" id="'+id+'dt" value="'+today()+'">')
+   +fld('الموديل','<select class="inp" id="'+id+'md"><option value=""></option>'+models.map(function(x){return '<option>'+esc(x)+'</option>'}).join('')+'</select>',1)
+   +fld('رقم التوريدة','<input class="inp" id="'+id+'sp" list="'+id+'ys" autocomplete="off"><datalist id="'+id+'ys">'+(S.lists.yarnCodes||[]).map(function(x){return '<option value="'+esc(x)+'">'}).join('')+'</datalist>',1)
+   +fld('الوزن (كجم)','<input class="inp" id="'+id+'wt" inputmode="decimal">',1)
+   +fld('وزن الشريط (كجم)','<input class="inp" id="'+id+'rb" inputmode="decimal">')
+   +fld('وزن الهالك (كجم)','<input class="inp" id="'+id+'ws" inputmode="decimal">')
+   +'</div>'
+   +'<div class="sec">② بنود القص <small>(الصنف · اللون · المقاس · الراقات · الخرط · الاتواب)</small></div>'
+   +'<div class="lines" id="'+id+'l">'+lineHtml()+'</div>'
+   +'<button class="btn sec sm" type="button" id="'+id+'add" style="margin-top:8px">＋ بند</button>'
+   +'<div class="cutsum" id="'+id+'s"></div>'
+   +'<datalist id="'+id+'it">'+items.map(function(x){return '<option value="'+esc(x)+'">'}).join('')+'</datalist>'
+   +'<datalist id="'+id+'cl">'+colors.map(function(x){return '<option value="'+esc(x)+'">'}).join('')+'</datalist>';
   var m,save=btn('حفظ القص','pri',function(){
     try{
-      var cut={};cf.forEach(function(f,i){cut[f.h]=readVal(f,id+'h'+i)});if(!cut[C.key])throw new Error('رقم القص مطلوب');if(!cut['الموديل'])throw new Error('اختاري الموديل');if(!cut['رقم التوريدة'])throw new Error('اختاري رقم التوريدة');
-      function collect(box,fs){var out=[];Array.prototype.forEach.call(box.children,function(ln){var o={},any=false;Array.prototype.forEach.call(ln.querySelectorAll('[data-h]'),function(e){var f=fs.filter(function(x){return x.h===e.getAttribute('data-h')})[0];var v=e.value.trim();if(f.t==='num'&&v!==''&&isNaN(Number(v.replace(/,/g,''))))throw new Error('رقم غير صحيح: '+f.h);o[f.h]=f.t==='num'?v.replace(/,/g,''):v;if(v)any=true});if(any)out.push(o)});return out}
-      var draws=collect(m.querySelector('#'+id+'d'),dB),lines=collect(m.querySelector('#'+id+'l'),lB);
-      if(!draws.length)throw new Error('سجلي دفعة قماش واحدة على الأقل');
-      var bsm=S.lists.batchSupply||{};draws.forEach(function(d){var b=d['كود الدفعة (F)'];if(bsm[b]!==undefined&&bsm[b]!==cut['رقم التوريدة'])throw new Error('الدفعة '+b+' تابعة للتوريدة '+bsm[b]+' مش '+cut['رقم التوريدة'])});
+      var no=m.querySelector('#'+id+'no').value.trim();
+      if(!no)throw new Error('رقم القص مطلوب');
+      var dup=S.data.cuts.rows.filter(function(r){return String(gv(S.data.cuts,r,'رقم القص')).trim()===no});
+      if(dup.length)throw new Error('رقم القص موجود قبل كده: '+no);
+      var sp=m.querySelector('#'+id+'sp').value.trim();
+      if(!sp)throw new Error('رقم التوريدة مطلوب');
+      if((S.lists.yarnCodes||[]).indexOf(sp)<0)throw new Error('رقم التوريدة مش مسجل في الغزل: '+sp);
+      var md=m.querySelector('#'+id+'md').value.trim();
+      if(!md)throw new Error('اختاري الموديل');
+      var wt=num(m.querySelector('#'+id+'wt').value);
+      if(!(wt>0))throw new Error('وزن القص مطلوب');
+      var head={'رقم القص':no,'تاريخ القص':m.querySelector('#'+id+'dt').value||today(),'الموديل':md,'رقم التوريدة':sp,
+        'الوزن (كجم)':wt,'وزن الشريط (كجم)':m.querySelector('#'+id+'rb').value.trim(),'وزن الهالك (كجم)':m.querySelector('#'+id+'ws').value.trim()};
+      var lines=[];
+      Array.prototype.forEach.call(m.querySelectorAll('#'+id+'l .ln'),function(ln){
+        function v(f){var e=ln.querySelector('[data-f="'+f+'"]');return e?String(e.value).trim():''}
+        if(!v('item')&&!v('size')&&!v('layers'))return;
+        if(!v('item'))throw new Error('الصنف مطلوب في كل بند');
+        if(!v('size'))throw new Error('المقاس مطلوب: '+v('item'));
+        if(!(num(v('layers'))>0)||!(num(v('lays'))>0))throw new Error('الراقات والخرط لازم أكبر من صفر: '+v('item'));
+        lines.push({'الصنف':v('item'),'اللون':v('color'),'المقاس':v('size'),'عدد الراقات':num(v('layers')),'عدد الخرط':num(v('lays')),'عدد الاتواب':v('rolls'),'رسالة':v('note')});
+      });
       if(!lines.length)throw new Error('سجلي بند واحد على الأقل');
-      lines.forEach(function(l){if(!(Number(l['الراقات'])>0)||!(Number(l['الخرط'])>0))throw new Error('الراقات والخرط لازم يكونوا أكبر من صفر')});
       save.disabled=true;save.textContent='جاري الحفظ...';
-      api('addCut',{cut:cut,draws:draws,lines:lines}).then(function(j){applyResult(j);m.close();render();toast('اتسجل القص ✓')}).catch(function(e){save.disabled=false;save.textContent='حفظ القص';toast(e.message,1)});
-    }catch(e){toast(e.message,1)}});
-  m=modal('✂️ تسجيل قص كامل',h,[save,btn('إلغاء','sec',function(){m.close()})],true);
-  function num(v){v=String(v||'').replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d)}).replace('٫','.').replace(/,/g,'');var n=Number(v);return isNaN(n)?0:n}
-  function val(h){var f=cf.filter(function(x){return x.h===h})[0];var e=f&&m.querySelector('#'+id+'h'+cf.indexOf(f));return e?e.value.trim():''}
-  function pct(x){return (x*100).toFixed(1).replace(/\.0$/,'')+'%'}
-  function refreshBatches(){var sup=val('رقم التوريدة'),bs=S.lists.batchSupply||{};var codes=Object.keys(bs).filter(function(b){return !sup||bs[b]===sup});Array.prototype.forEach.call(m.querySelectorAll('#'+id+'d [data-h="كود الدفعة (F)"]'),function(e){var dl=document.getElementById(e.getAttribute('list'));if(dl)dl.innerHTML=codes.map(function(x){return '<option value="'+esc(x)+'">'}).join('')})}
+      api('addCut',{head:head,lines:lines}).then(function(j){S.cur='cuts';applyResult(j);m.close();render();toast('اتسجل القص '+no+' ✓')}).catch(function(e){save.disabled=false;save.textContent='حفظ القص';toast(e.message,1)});
+    }catch(e){toast(e.message,1)}
+  });
+  m=modal('✂️ تسجيل قص جديد',h,[save,btn('إلغاء','sec',function(){m.close()})],true);
+  function sizeFill(ln){
+    var it=ln.querySelector('[data-f="item"]').value.trim();
+    var arr=(S.lists.itemSizes||{})[it];
+    if(!arr||!arr.length)arr=S.lists.sizes||[];
+    var sel=ln.querySelector('[data-f="size"]'),cur=sel.value;
+    sel.innerHTML='<option value=""></option>'+arr.map(function(x){return '<option'+(x===cur?' selected':'')+'>'+esc(x)+'</option>'}).join('');
+  }
   function recalc(){
-    refreshBatches();var tot=0;Array.prototype.forEach.call(m.querySelectorAll('#'+id+'l .ln'),function(ln){var a=0,b=0;Array.prototype.forEach.call(ln.querySelectorAll('[data-h]'),function(e){if(e.getAttribute('data-h')==='الراقات')a=num(e.value);if(e.getAttribute('data-h')==='الخرط')b=num(e.value)});var p=a*b;tot+=p;ln.querySelector('.pcs').textContent=p?fmtNum(p,0):'0'});
-    var w=0;Array.prototype.forEach.call(m.querySelectorAll('#'+id+'d [data-h="وزن مسحوب (كجم)"]'),function(e){w+=num(e.value)});
-    var rb=num(val('وزن الشريط (كجم)')),ws=num(val('وزن الهالك (كجم)')),model=val('الموديل'),cfg=(S.lists.modelCfg||{})[model];
-    var t='<div class="kv"><span>إجمالي القطع</span><b>'+fmtNum(tot,0)+'</b></div><div class="kv"><span>وزن الفرشة</span><b>'+fmtNum(w,1)+' كجم</b></div>';
-    if(w>0){
-      var pc=w-rb-ws;t+='<div class="kv"><span>وزن القطع</span><b>'+fmtNum(pc,1)+' كجم</b></div>';
-      var rp=rb/w,wp=ws/w;
-      var ra=cfg&&cfg.rib!=null&&Math.abs(rp-cfg.rib)>(cfg.tol==null?0.03:cfg.tol),wa=cfg&&cfg.wmax!=null&&wp>cfg.wmax||(cfg&&cfg.wmin!=null&&wp<cfg.wmin);
-      t+='<div class="kv"><span>الشريط</span><b class="'+(ra?'bad':'')+'">'+pct(rp)+(cfg&&cfg.rib!=null?' (المتوقع '+pct(cfg.rib)+')':'')+(ra?' ⚠':'')+'</b></div>';
-      t+='<div class="kv"><span>الهالك</span><b class="'+(wa?'bad':'')+'">'+pct(wp)+(cfg&&cfg.wmax!=null?' (الحد '+pct(cfg.wmax)+')':'')+(wa?' ⚠':'')+'</b></div>';
-      if(pc<0)t+='<div class="kv"><b class="bad">⚠ الشريط + الهالك أكبر من الفرشة</b></div>';
+    var tot=0;
+    Array.prototype.forEach.call(m.querySelectorAll('#'+id+'l .ln'),function(ln){
+      var a=num(ln.querySelector('[data-f="layers"]').value),b=num(ln.querySelector('[data-f="lays"]').value);
+      var p=a*b;tot+=p;ln.querySelector('.pcs').textContent=p?fmtNum(p,0):'0';
+    });
+    var wt=num(m.querySelector('#'+id+'wt').value),rb=num(m.querySelector('#'+id+'rb').value),ws=num(m.querySelector('#'+id+'ws').value);
+    var md=m.querySelector('#'+id+'md').value,cfg=(S.lists.modelCfg||{})[md];
+    var t='<div class="kv"><span>إجمالي القطع</span><b>'+fmtNum(tot,0)+'</b></div><div class="kv"><span>عدد البنود</span><b>'+m.querySelectorAll('#'+id+'l .ln').length+'</b></div>';
+    if(wt>0){
+      var rp=rb/wt,wp=ws/wt;
+      var ra=cfg&&cfg.rib!=null&&Math.abs(rp-cfg.rib)>(cfg.tol==null?0.03:cfg.tol);
+      var wa=cfg&&cfg.wmax!=null&&wp>cfg.wmax;
+      t+='<div class="kv"><span>الشريط</span><b class="'+(ra?'bad':'')+'">'+pctTxt(rp)+(cfg&&cfg.rib!=null?' (المتوقع '+pctTxt(cfg.rib)+')':'')+(ra?' ⚠':'')+'</b></div>';
+      t+='<div class="kv"><span>الهالك</span><b class="'+(wa?'bad':'')+'">'+pctTxt(wp)+(cfg&&cfg.wmax!=null?' (الحد '+pctTxt(cfg.wmax)+')':'')+(wa?' ⚠':'')+'</b></div>';
     }
     m.querySelector('#'+id+'s').innerHTML=t;
   }
-  function addLine(boxId,fs,tag,pcs){var box=m.querySelector('#'+id+boxId);var d=document.createElement('div');d.innerHTML=lineHtml(fs,tag,box.children.length+100*Math.random(),pcs);box.appendChild(d.firstChild);bind();recalc()}
-  function bind(){Array.prototype.forEach.call(m.querySelectorAll('.ln .rm'),function(b){b.onclick=function(){var p=b.parentNode;if(p.parentNode.children.length>1){p.remove();recalc()}}})}
-  bind();recalc();
+  function wire(){
+    Array.prototype.forEach.call(m.querySelectorAll('#'+id+'l .ln'),function(ln){
+      ln.querySelector('.rm').onclick=function(){if(m.querySelectorAll('#'+id+'l .ln').length>1){ln.remove();recalc()}};
+      var it=ln.querySelector('[data-f="item"]');
+      it.onchange=function(){sizeFill(ln)};it.oninput=function(){sizeFill(ln)};
+      sizeFill(ln);
+    });
+  }
+  wire();recalc();
   m.addEventListener('input',recalc);m.addEventListener('change',recalc);
-  m.querySelector('#'+id+'da').onclick=function(){addLine('d',dB,'d',false)};m.querySelector('#'+id+'la').onclick=function(){addLine('l',lB,'l',true)};
+  m.querySelector('#'+id+'add').onclick=function(){
+    var d=document.createElement('div');d.innerHTML=lineHtml();m.querySelector('#'+id+'l').appendChild(d.firstChild);wire();recalc();
+  };
 }
 
+/* ---------- الصالة ---------- */
+var HALLCOLS=['رقم القص','الصنف','المقاس','الموديل','كمية القص (قطعة)','المستلم للصالة','لوكس','إجمالي الدرجة','متبقي للتسليم','الحالة','تنبيه'];
+function hallView(v){
+  var T=S.data.hall;
+  if(!T){v.innerHTML='<div class="empty">مفيش صلاحية على الصالة</div>';return}
+  S.cur='hall';if(!S.sel)S.sel={};
+  var canIn=S.me.level>=2,canEdit=S.me.level>=3;
+  var q=norm(S.q),f=S.hf||'all';
+  var all=T.rows;
+  var rows=all.filter(function(r){
+    var st=String(gv(T,r,'الحالة')),al=String(gv(T,r,'تنبيه')),rem=num(gv(T,r,'متبقي للتسليم'));
+    if(f==='run'&&st!=='تحت التشغيل')return false;
+    if(f==='done'&&st.indexOf('خلصت')<0)return false;
+    if(f==='alert'&&al.charAt(0)!=='⚠')return false;
+    if(f==='rem'&&!(rem>0))return false;
+    if(!q)return true;
+    return ['رقم القص','الصنف','اللون','المقاس','الموديل'].some(function(h){return norm(gv(T,r,h)).indexOf(q)>=0});
+  }).slice().reverse();
+  var running=all.filter(function(r){return String(gv(T,r,'الحالة'))==='تحت التشغيل'}).length;
+  var ready=all.filter(function(r){return String(gv(T,r,'الحالة')).indexOf('خلصت')>=0}).length;
+  var html='<div class="top"><div><h2>الصالة (تحت التشغيل)</h2><div class="sub">'+all.length+' صنف · تحت التشغيل '+running+' · جاهز للترحيل '+ready+'</div></div><div class="sp"></div>'
+   +(canIn?'<button class="btn sec sm" id="hin">＋ دخول من القص</button><button class="btn pri sm" id="hdel">＋ إضافة تسليم</button>':'')+'</div>';
+  html+='<div class="tools"><div class="search"><input class="inp" id="q" placeholder="بحث: قص / صنف / مقاس / موديل..." value="'+esc(S.q)+'"></div>'
+   +'<select class="inp" id="hf" style="max-width:190px"><option value="all"'+(f==='all'?' selected':'')+'>كل الأصناف</option>'
+   +'<option value="run"'+(f==='run'?' selected':'')+'>تحت التشغيل</option>'
+   +'<option value="rem"'+(f==='rem'?' selected':'')+'>باقي كميات</option>'
+   +'<option value="alert"'+(f==='alert'?' selected':'')+'>بها تنبيه</option>'
+   +'<option value="done"'+(f==='done'?' selected':'')+'>جاهز للترحيل</option></select>'
+   +(canEdit?'<button class="btn sec sm" id="hclose">✔ ترحيل وإقفال المحدد</button>':'')
+   +(S.me.admin?'<button class="btn dng sm" id="hrm">🗑 حذف المحدد</button>':'')+'</div>';
+  function cell(r,h){
+    var i=ci(T,h),val=r.v[i],s=String(val);
+    if(typeof val==='string'&&/^[⚠ℹ✓]/.test(val)){var kk=val.charAt(0)==='⚠'?'bad':val.charAt(0)==='ℹ'?'warn':'ok';return '<td><span class="pill '+kk+'">'+esc(val)+'</span></td>'}
+    if(h==='الحالة'){var c=s.indexOf('خلصت')>=0?'ok':s==='تحت التشغيل'?'warn':'mut';return '<td><span class="pill '+c+'">'+esc(s)+'</span></td>'}
+    return '<td class="'+(typeof val==='number'?'n ':'')+(T.calc[i]?'calc':'')+'">'+esc(fmt(h,val))+'</td>';
+  }
+  html+='<div class="twrap desk card" style="padding:0"><table><thead><tr><th style="width:34px"><input type="checkbox" id="all" style="width:18px;height:18px"></th>'+HALLCOLS.map(function(h){return '<th>'+esc(h)+'</th>'}).join('')+'</tr></thead><tbody>'
+   +rows.map(function(r){return '<tr data-r="'+r.r+'"><td><input type="checkbox" data-sel="'+r.r+'" style="width:18px;height:18px"'+(S.sel[r.r]?' checked':'')+'></td>'+HALLCOLS.map(function(h){return cell(r,h)}).join('')+'</tr>'}).join('')
+   +'</tbody></table>'+(rows.length?'':'<div class="empty">مفيش أصناف مطابقة</div>')+'</div>';
+  html+='<div class="cards">'+rows.map(function(r){
+    return '<div class="rc" data-r="'+r.r+'"><div class="h"><label class="chk"><input type="checkbox" data-sel="'+r.r+'" style="width:22px;height:22px"'+(S.sel[r.r]?' checked':'')+'></label><span><b>'+esc(gv(T,r,'الصنف'))+'</b> · '+esc(gv(T,r,'المقاس'))+'</span>'+pill(statusOf(T,r))+'</div>'
+     +'<div class="kv"><span>القص</span><b>'+esc(gv(T,r,'رقم القص'))+'</b></div>'
+     +'<div class="kv"><span>المستلم / كمية القص</span><b>'+fmtNum(num(gv(T,r,'المستلم للصالة')),0)+' / '+fmtNum(num(gv(T,r,'كمية القص (قطعة)')),0)+'</b></div>'
+     +'<div class="kv"><span>لوكس / درجة</span><b>'+fmtNum(num(gv(T,r,'لوكس')),0)+' / '+fmtNum(num(gv(T,r,'إجمالي الدرجة')),0)+'</b></div>'
+     +'<div class="kv"><span>متبقي للتسليم</span><b>'+fmtNum(num(gv(T,r,'متبقي للتسليم')),0)+'</b></div>'
+     +'<div class="kv"><span>الحالة</span><b>'+esc(gv(T,r,'الحالة'))+'</b></div></div>'}).join('')+(rows.length?'':'<div class="empty">مفيش أصناف مطابقة</div>')+'</div>';
+  v.innerHTML=html;
+  var qi=document.getElementById('q'),qt=null;
+  qi.oninput=function(){S.q=qi.value;var p=qi.selectionStart;clearTimeout(qt);qt=setTimeout(function(){hallView(v);var n=document.getElementById('q');n.focus();n.setSelectionRange(p,p)},200)};
+  document.getElementById('hf').onchange=function(e){S.hf=e.target.value;hallView(v)};
+  var allBox=document.getElementById('all');
+  if(allBox)allBox.onchange=function(){Array.prototype.forEach.call(v.querySelectorAll('[data-sel]'),function(b){b.checked=allBox.checked;S.sel[b.getAttribute('data-sel')]=allBox.checked})};
+  Array.prototype.forEach.call(v.querySelectorAll('[data-sel]'),function(b){b.onchange=function(){S.sel[b.getAttribute('data-sel')]=b.checked}});
+  Array.prototype.forEach.call(v.querySelectorAll('[data-r]'),function(n){n.addEventListener('click',function(e){if(e.target.closest('[data-sel]')||e.target.closest('label'))return;detailModal('hall',Number(n.getAttribute('data-r')))})});
+  if(canIn){document.getElementById('hin').onclick=function(){hallInModal()};document.getElementById('hdel').onclick=function(){delivModal()}}
+  function picked(){return Object.keys(S.sel).filter(function(k){return S.sel[k]}).map(Number)}
+  if(canEdit)document.getElementById('hclose').onclick=function(){
+    var sel=picked();if(!sel.length)return toast('اختاري صنف واحد على الأقل',1);
+    var rem=0;sel.forEach(function(rn){var r=all.filter(function(x){return x.r===rn})[0];if(r)rem+=num(gv(T,r,'متبقي للتسليم'))});
+    var msg=rem>0?('في '+fmtNum(rem,0)+' قطعة لسه متبقية في الأصناف المختارة. ترحيلها محتاج صلاحية الأدمن. تكملة؟'):('ترحيل وإقفال '+sel.length+' صنف؟ (هيتشالوا من الصالة)');
+    if(!confirm(msg))return;
+    api('closeHall',{rows:sel}).then(function(j){S.sel={};applyResult(j);render();toast('اترحّل '+sel.length+' صنف')}).catch(function(e){toast(e.message,1)});
+  };
+  if(S.me.admin)document.getElementById('hrm').onclick=function(){
+    var sel=picked();if(!sel.length)return toast('اختاري صنف واحد على الأقل',1);
+    if(!confirm('حذف '+sel.length+' صنف من الصالة نهائياً؟ الكميات المسجلة في سجل التسليمات هتفضل زي ما هي.'))return;
+    api('closeHall',{rows:sel}).then(function(j){S.sel={};applyResult(j);render();toast('اتمسح '+sel.length+' صنف')}).catch(function(e){toast(e.message,1)});
+  };
+}
+
+/* نافذة: دخول أصناف من القص للصالة */
+function hallInModal(preset){
+  var C=S.data.cuts,H=S.data.hall;
+  if(!C||!H){toast('محتاج صلاحية على القص والصالة',1);return}
+  var id='h'+(++uid);
+  var map={},order=[];
+  C.rows.forEach(function(r){
+    var c=String(gv(C,r,'رقم القص'));if(!c)return;
+    var k=[c,gv(C,r,'الصنف'),gv(C,r,'اللون'),gv(C,r,'المقاس')].join('|');
+    if(!map[k]){map[k]={k:k,cut:c,item:gv(C,r,'الصنف'),color:gv(C,r,'اللون'),size:gv(C,r,'المقاس'),model:gv(C,r,'الموديل'),pcs:0};order.push(k)}
+    map[k].pcs+=num(gv(C,r,'إجمالي القطع'));
+  });
+  var inHall={};
+  H.rows.forEach(function(r){inHall[[gv(H,r,'رقم القص'),gv(H,r,'الصنف'),gv(H,r,'اللون'),gv(H,r,'المقاس')].join('|')]=num(gv(H,r,'المستلم للصالة'))});
+  var cuts=(S.lists.cutNumbers||[]).slice().reverse();
+  var h='<div class="hint">اختاري رقم القص (تقدر تكتبي للبحث)، وهتظهر الأصناف اللي لسه ما دخلتش الصالة. حددي الكمية لكل صنف.</div>'
+   +'<div class="fg"><div class="field full"><label>رقم القص <span class="reqs">*</span></label><input class="inp" id="'+id+'c" list="'+id+'cl" autocomplete="off" value="'+esc(preset||'')+'"><datalist id="'+id+'cl">'+cuts.map(function(x){return '<option value="'+esc(x)+'">'}).join('')+'</datalist></div></div>'
+   +'<div class="sec">الأصناف المتبقية</div><div id="'+id+'box"><div class="empty">اختاري رقم القص الأول</div></div>';
+  var m,save=btn('إدراج في الصالة','pri',function(){
+    try{
+      var rows=[];
+      Array.prototype.forEach.call(m.querySelectorAll('#'+id+'box tr[data-k]'),function(tr){
+        var cb=tr.querySelector('input[type=checkbox]');if(!cb||!cb.checked)return;
+        var qty=num(tr.querySelector('[data-q]').value);
+        if(!(qty>0))return;
+        var d=map[tr.getAttribute('data-k')];
+        rows.push({'رقم القص':d.cut,'الصنف':d.item,'اللون':d.color,'المقاس':d.size,'المستلم للصالة':qty});
+      });
+      if(!rows.length)throw new Error('حددي صنف وكمية');
+      save.disabled=true;save.textContent='جاري الإدراج...';
+      api('addHall',{rows:rows}).then(function(j){S.cur='hall';applyResult(j);m.close();S.screen='hall';render();toast('دخل '+rows.length+' صنف للصالة ✓')}).catch(function(e){save.disabled=false;save.textContent='إدراج في الصالة';toast(e.message,1)});
+    }catch(e){toast(e.message,1)}
+  });
+  m=modal('🧵 دخول أصناف للصالة',h,[save,btn('إلغاء','sec',function(){m.close()})],true);
+  function render(){
+    var c=m.querySelector('#'+id+'c').value.trim();
+    var box=m.querySelector('#'+id+'box');
+    if(!c){box.innerHTML='<div class="empty">اختاري رقم القص الأول</div>';return}
+    var ks=order.filter(function(k){return map[k].cut===c});
+    if(!ks.length){box.innerHTML='<div class="empty">مفيش بنود بالقص ده في شيت القص</div>';return}
+    box.innerHTML='<div class="twrap"><table><thead><tr><th></th><th>الصنف</th><th>اللون</th><th>المقاس</th><th class="n">كمية القص</th><th class="n">في الصالة</th><th class="n">المتبقي</th><th>الكمية الداخلة</th></tr></thead><tbody>'
+     +ks.map(function(k){var d=map[k],had=inHall[k]||0,rem=Math.max(0,d.pcs-had);
+       return '<tr data-k="'+esc(k)+'"><td>'+(rem>0?'<input type="checkbox" checked>':'<span class="pill ok">✓</span>')+'</td><td><b>'+esc(d.item)+'</b></td><td>'+esc(d.color)+'</td><td>'+esc(d.size)+'</td>'
+        +'<td class="n">'+fmtNum(d.pcs,0)+'</td><td class="n">'+fmtNum(had,0)+'</td><td class="n">'+fmtNum(rem,0)+'</td>'
+        +'<td>'+(rem>0?'<input class="inp" data-q value="'+rem+'" inputmode="decimal" style="max-width:90px">':'<span class="pill ok">دخل بالكامل</span>')+'</td></tr>'}).join('')
+     +'</tbody></table></div>';
+  }
+  m.querySelector('#'+id+'c').oninput=render;
+  m.querySelector('#'+id+'c').onchange=render;
+  if(preset)render();
+}
+
+/* نافذة: تسليمات الصالة للمخزن (دفعة واحدة) */
+function delivModal(){
+  var H=S.data.hall;
+  if(!H){toast('محتاج صلاحية على الصالة',1);return}
+  var id='d'+(++uid);
+  var cand=H.rows.filter(function(r){return num(gv(H,r,'متبقي للتسليم'))>0});
+  var TYPES=['لوكس','عيب تشغيل','هالك','ريجا','صباغة','نسيج'];
+  var h='<div class="hint">اكتبي في البحث رقم القص أو الصنف أو المقاس أو الموديل، وبعدين سجلي الكميات. كل الأسطر اللي فيها كميات بتتسجل مرة واحدة.</div>'
+   +'<div class="fg"><div class="field full"><label>بحث</label><input class="inp" id="'+id+'q" placeholder="رقم قص / صنف / مقاس / موديل" autocomplete="off"></div>'
+   +'<div class="field"><label>تاريخ التسليم</label><input class="inp" type="date" id="'+id+'dt" value="'+today()+'"></div></div>'
+   +'<div class="sec">الأصناف اللي لسه فيها كميات</div><div id="'+id+'box"></div>'
+   +'<div class="cutsum" id="'+id+'s"></div>';
+  var m,save=btn('تسجيل التسليم','pri',function(){
+    try{
+      var rows=[];
+      Array.prototype.forEach.call(m.querySelectorAll('#'+id+'box tr[data-k]'),function(tr){
+        var d=JSON.parse(tr.getAttribute('data-k'));
+        var o={'التاريخ':m.querySelector('#'+id+'dt').value||today(),'رقم القص':d.cut,'الصنف':d.item,'اللون':d.color,'المقاس':d.size};
+        var tot=0;
+        TYPES.forEach(function(t){var e=tr.querySelector('[data-t="'+t+'"]');var v=e?num(e.value):0;o[t]=v;tot+=v});
+        if(tot>0)rows.push(o);
+      });
+      if(!rows.length)throw new Error('مفيش كميات مسجلة');
+      save.disabled=true;save.textContent='جاري التسجيل...';
+      api('addDeliv',{rows:rows}).then(function(j){S.cur='hall';applyResult(j);m.close();S.screen='hall';render();toast('اتسجل تسليم '+rows.length+' صنف ✓')}).catch(function(e){save.disabled=false;save.textContent='تسجيل التسليم';toast(e.message,1)});
+    }catch(e){toast(e.message,1)}
+  });
+  m=modal('🚚 إضافة تسليم للمخزن',h,[save,btn('إلغاء','sec',function(){m.close()})],true);
+  function draw(){
+    var q=norm(m.querySelector('#'+id+'q').value);
+    var rows=cand.filter(function(r){return !q||['رقم القص','الصنف','اللون','المقاس','الموديل'].some(function(h){return norm(gv(H,r,h)).indexOf(q)>=0})}).slice().reverse();
+    var box=m.querySelector('#'+id+'box');
+    if(!rows.length){box.innerHTML='<div class="empty">مفيش أصناف مطابقة</div>';recalc();return}
+    box.innerHTML='<div class="twrap"><table><thead><tr><th></th><th>القص</th><th>الصنف</th><th>المقاس</th><th class="n">متبقي</th>'+TYPES.map(function(t){return '<th class="n">'+esc(t)+'</th>'}).join('')+'<th class="n">إجمالي</th></tr></thead><tbody>'
+     +rows.map(function(r){
+        var d={cut:gv(H,r,'رقم القص'),item:gv(H,r,'الصنف'),color:gv(H,r,'اللون'),size:gv(H,r,'المقاس')};
+        return '<tr data-k="'+esc(JSON.stringify(d))+'"><td><input type="checkbox"></td><td>'+esc(d.cut)+'</td><td><b>'+esc(d.item)+'</b></td><td>'+esc(d.size)+'</td>'
+         +'<td class="n">'+fmtNum(num(gv(H,r,'متبقي للتسليم')),0)+'</td>'
+         +TYPES.map(function(t){return '<td><input class="inp" data-t="'+esc(t)+'" inputmode="decimal" style="max-width:74px;min-width:60px"></td>'}).join('')
+         +'<td class="n tot">0</td></tr>'}).join('')
+     +'</tbody></table></div>';
+    recalc();
+  }
+  function recalc(){
+    var tot=0,n=0;
+    Array.prototype.forEach.call(m.querySelectorAll('#'+id+'box tr[data-k]'),function(tr){
+      var t=0;Array.prototype.forEach.call(tr.querySelectorAll('[data-t]'),function(e){t+=num(e.value)});
+      tr.querySelector('.tot').textContent=t?fmtNum(t,0):'0';
+      if(t>0){tot+=t;n++;var cb=tr.querySelector('input[type=checkbox]');if(cb)cb.checked=true}
+    });
+    m.querySelector('#'+id+'s').innerHTML='<div class="kv"><span>أصناف فيها كميات</span><b>'+n+'</b></div><div class="kv"><span>إجمالي القطع</span><b>'+fmtNum(tot,0)+'</b></div>';
+  }
+  m.addEventListener('input',recalc);
+  m.querySelector('#'+id+'q').oninput=draw;
+  draw();
+}
 
 /* ---------- تتبع التوريدة ---------- */
 function traceView(v){
   var D=S.data,need=['yarn','batches','cuts'],miss=need.filter(function(k){return !D[k]});
-  if(miss.length){v.innerHTML='<div class="empty">التتبع محتاج صلاحية على الغزل والنسيج والقص (والسحب والصالة والمخزن التام لو عايزة التفاصيل الكاملة)</div>';return}
+  if(miss.length){v.innerHTML='<div class="empty">التتبع محتاج صلاحية على الغزل والنسيج والقص</div>';return}
   function T(k){return D[k]||{headers:[],calc:[],rows:[]}}
   function g(k,r,h){var i=T(k).headers.indexOf(h);return i<0?'':r.v[i]}
   function n(x){x=Number(x);return isNaN(x)?0:x}
@@ -352,44 +587,47 @@ function traceView(v){
   var sel=S.traceSup&&(S.traceSup==='*'||supplies.indexOf(S.traceSup)>=0)?S.traceSup:'*';
   function inSel(c){return sel==='*'||String(c)===sel}
   var yarnKg=0;T('yarn').rows.forEach(function(r){if(inSel(g('yarn',r,'كود التوريدة')))yarnKg+=n(g('yarn',r,'وزن الغزل (كجم)'))});
-  var bSup={},knit=0,dye=0;
-  T('batches').rows.forEach(function(r){var b=g('batches',r,'كود الدفعة'),s=g('batches',r,'كود التوريدة (N)');if(b!=='')bSup[b]=s;if(inSel(s)){knit+=n(g('batches',r,'وزن القماش بعد النسيج'));dye+=n(g('batches',r,'وزن القماش بعد الصباغة (دخول مخزن القص)'))}});
+  var knit=0,dye=0;
+  T('batches').rows.forEach(function(r){if(inSel(g('batches',r,'كود التوريدة (N)'))){knit+=n(g('batches',r,'وزن القماش بعد النسيج'));dye+=n(g('batches',r,'وزن القماش بعد الصباغة (دخول مخزن القص)'))}});
   var cuts=T('cuts').rows.filter(function(r){return inSel(g('cuts',r,'رقم التوريدة'))});
   var cutNo=cuts.map(function(r){return String(g('cuts',r,'رقم القص'))});
-  var drawKg={};T('draws').rows.forEach(function(r){var c=String(g('draws',r,'رقم القص'));drawKg[c]=(drawKg[c]||0)+n(g('draws',r,'وزن مسحوب (كجم)'))});
+  var wt={},pcs={};
+  T('cuts').rows.forEach(function(r){var c=String(g('cuts',r,'رقم القص'));wt[c]=(wt[c]||0)+n(g('cuts',r,'الوزن (كجم)'));pcs[c]=(pcs[c]||0)+n(g('cuts',r,'إجمالي القطع'))});
   function sumBy(k,h,filter){var o={};T(k).rows.forEach(function(r){if(filter&&!filter(r))return;var c=String(g(k,r,'رقم القص'));o[c]=(o[c]||0)+n(g(k,r,h))});return o}
-  var pcs={};T('cutlines').rows.forEach(function(r){var c=String(g('cutlines',r,'رقم القص'));pcs[c]=(pcs[c]||0)+n(g('cutlines',r,'عدد القطع = الراقات × الخرط'))});
-  var hallIn=sumBy('hall','مسلم للصالة'),lux=sumBy('hall','لوكس (سليم)'),grade=sumBy('hall','إجمالي الدرجة');
-  var fgLux=sumBy('fg','إجمالي القطع',function(r){return g('fg',r,'الدرجة')==='لوكس'}),fgGr=sumBy('fg','إجمالي القطع',function(r){return g('fg',r,'الدرجة')==='درجة'});
+  var hallIn=sumBy('hall','المستلم للصالة'),lux=sumBy('hall','لوكس'),grade=sumBy('hall','إجمالي الدرجة');
+  var fgTot=sumBy('fg','إجمالي القطع');
   function tot(o){var t=0;cutNo.forEach(function(c){t+=o[c]||0});return t}
-  var spread=tot(drawKg),cutPcs=tot(pcs),hIn=tot(hallIn),hLux=tot(lux),hGr=tot(grade),fL=tot(fgLux),fG=tot(fgGr);
+  var spread=tot(wt),cutPcs=tot(pcs),hIn=tot(hallIn),hLux=tot(lux),hGr=tot(grade),fTot=tot(fgTot);
   function pct(a,b){return b>0?(a/b*100).toFixed(1).replace(/\.0$/,'')+'%':'—'}
   var stages=[
    {l:'غزل موَرَّد',v:yarnKg,u:'كجم',base:null,ic:'🧶'},
    {l:'قماش بعد النسيج',v:knit,u:'كجم',base:yarnKg,ic:'🏭',note:'هالك النسيج'},
    {l:'دخل مخزن القص (بعد الصباغة)',v:dye,u:'كجم',base:knit,ic:'🎨',note:'هالك الصباغة'},
-   {l:'اتسحب للقص',v:spread,u:'كجم',base:dye,ic:'✂️',note:'متبقي في المخزن'},
+   {l:'مقصوص',v:spread,u:'كجم',base:dye,ic:'✂️',note:'متبقي في المخزن'},
    {l:'قطع مقصوصة',v:cutPcs,u:'قطعة',base:null,ic:'📏'},
-   {l:'مسلم للصالة',v:hIn,u:'قطعة',base:cutPcs,ic:'🧵',note:'فرق'},
-   {l:'لوكس / درجة (الصالة)',v:hLux,u:'قطعة لوكس',v2:hGr,base:hIn,ic:'⭐'},
-   {l:'المخزن التام',v:fL,u:'قطعة لوكس',v2:fG,base:hLux,ic:'📦'}
+   {l:'دخلت الصالة',v:hIn,u:'قطعة',base:cutPcs,ic:'🧵',note:'فرق'},
+   {l:'لوكس / درجة',v:hLux,u:'قطعة لوكس',v2:hGr,base:hIn,ic:'⭐'},
+   {l:'المخزن التام',v:fTot,u:'قطعة',base:hLux+hGr,ic:'📦'}
   ];
   var mx={kg:Math.max(yarnKg,1),pc:Math.max(cutPcs,1)};
-  var html='<div class="top"><div><h2>تتبع التوريدة</h2><div class="sub">من الغزل لحد المخزن التام</div></div><div class="sp"></div><select class="inp" id="tsup" style="max-width:260px"><option value="*">كل التوريدات</option>'+supplies.map(function(s){return '<option'+(s===sel?' selected':'')+'>'+esc(s)+'</option>'}).join('')+'</select></div>';
+  var html='<div class="top"><div><h2>تتبع التوريدة</h2><div class="sub">من الغزل لحد المخزن التام</div></div><div class="sp"></div><select class="inp" id="tsup" style="max-width:260px"><option value="*">كل التوريدات</option>'+supplies.map(function(x){return '<option'+(x===sel?' selected':'')+'>'+esc(x)+'</option>'}).join('')+'</select></div>';
   html+='<div class="card"><h3>مسار الخامة</h3>';
-  stages.forEach(function(s,i){
+  stages.forEach(function(s){
     var m=s.u==='كجم'?mx.kg:mx.pc,w=Math.max(2,Math.min(100,s.v/m*100)),rel=s.base!=null?pct(s.v,s.base):'';
     var lossTxt='';
-    if(s.base!=null&&s.base>0&&s.v<=s.base&&s.note&&s.u==='كجم')lossTxt='<small style="color:var(--mut)"> · '+esc(s.note)+' '+fmtNum(s.base-s.v,1)+' كجم ('+pct(s.base-s.v,s.base)+')</small>';
-    else if(s.base!=null&&s.note&&s.base>0&&s.u==='قطعة')lossTxt='<small style="color:var(--mut)"> · '+esc(s.note)+' '+fmtNum(s.base-s.v,0)+'</small>';
+    if(s.base!=null&&s.base>0&&s.v<=s.base&&s.note)lossTxt='<small style="color:var(--mut)"> · '+esc(s.note)+' '+fmtNum(s.base-s.v,s.u==='كجم'?1:0)+(s.u==='كجم'?' كجم':'')+' ('+pct(s.base-s.v,s.base)+')</small>';
     html+='<div style="margin:12px 0"><div style="display:flex;justify-content:space-between;gap:8px;font-size:14px"><span>'+s.ic+' '+esc(s.l)+lossTxt+'</span><b>'+fmtNum(s.v,s.u==='كجم'?1:0)+' '+esc(s.u)+(s.v2!=null?' · '+fmtNum(s.v2,0)+' درجة':'')+(rel?' <small style="color:var(--mut)">('+rel+')</small>':'')+'</b></div><div class="bar"><i style="width:'+w.toFixed(1)+'%"></i></div></div>';
   });
   html+='</div>';
-  html+='<div class="top" style="margin-top:18px"><div><h3 style="margin:0">القصات من هذه التوريدة ('+cuts.length+')</h3></div></div>';
-  var cols=['رقم القص','الموديل','فرشة (كجم)','قطع','لوكس','درجة','% درجة','متبقي بالصالة','مخزن تام (لوكس)','مخزن تام (درجة)','حالة'];
-  var rows=cuts.slice().reverse().map(function(r){var c=String(g('cuts',r,'رقم القص')),L=lux[c]||0,G=grade[c]||0,rem=(hallIn[c]||0)-L-G,al=[g('cuts',r,'تنبيه التوريدة'),g('cuts',r,'تنبيه المخزن التام'),g('cuts',r,'تنبيه الشريط'),g('cuts',r,'تنبيه الهالك')].filter(function(x){return typeof x==='string'&&x.charAt(0)==='⚠'});
-    return '<tr><td><b>'+esc(c)+'</b></td><td>'+esc(g('cuts',r,'الموديل'))+'</td><td class="n">'+fmtNum(drawKg[c]||0,1)+'</td><td class="n">'+fmtNum(pcs[c]||0,0)+'</td><td class="n">'+fmtNum(L,0)+'</td><td class="n">'+fmtNum(G,0)+'</td><td class="n">'+pct(G,L+G)+'</td><td class="n">'+fmtNum(rem,0)+'</td><td class="n">'+fmtNum(fgLux[c]||0,0)+'</td><td class="n">'+fmtNum(fgGr[c]||0,0)+'</td><td>'+(al.length?'<span class="pill bad">'+esc(al[0])+'</span>':'<span class="pill ok">✓</span>')+'</td></tr>'}).join('');
-  html+='<div class="twrap card" style="padding:0"><table><thead><tr>'+cols.map(function(h){return '<th>'+esc(h)+'</th>'}).join('')+'</tr></thead><tbody>'+rows+'</tbody></table>'+(cuts.length?'':'<div class="empty">مفيش قصات على التوريدة دي لسه</div>')+'</div>';
+  html+='<div class="top" style="margin-top:18px"><div><h3 style="margin:0">القصات من هذه التوريدة ('+cuts.length+' بند)</h3></div></div>';
+  var cols=['رقم القص','الموديل','الوزن (كجم)','قطع','دخلت الصالة','لوكس','درجة','مخزن تام','حالة'];
+  var seen={},rows='';
+  cuts.slice().reverse().forEach(function(r){
+    var c=String(g('cuts',r,'رقم القص'));if(seen[c])return;seen[c]=1;
+    var L=lux[c]||0,G=grade[c]||0,al=[g('cuts',r,'تنبيه الهالك'),g('cuts',r,'تنبيه الشريط'),g('cuts',r,'تنبيه الكمية')].filter(function(x){return typeof x==='string'&&x.charAt(0)==='⚠'});
+    rows+='<tr><td><b>'+esc(c)+'</b></td><td>'+esc(g('cuts',r,'الموديل'))+'</td><td class="n">'+fmtNum(wt[c]||0,1)+'</td><td class="n">'+fmtNum(pcs[c]||0,0)+'</td><td class="n">'+fmtNum(hallIn[c]||0,0)+'</td><td class="n">'+fmtNum(L,0)+'</td><td class="n">'+fmtNum(G,0)+'</td><td class="n">'+fmtNum(fgTot[c]||0,0)+'</td><td>'+(al.length?'<span class="pill bad">'+esc(al[0])+'</span>':'<span class="pill ok">✓</span>')+'</td></tr>';
+  });
+  html+='<div class="twrap card" style="padding:0"><table><thead><tr>'+cols.map(function(h){return '<th>'+esc(h)+'</th>'}).join('')+'</tr></thead><tbody>'+rows+'</tbody></table>'+(rows?'':'<div class="empty">مفيش قصات على التوريدة دي لسه</div>')+'</div>';
   html+='<div class="sub" style="margin-top:10px">الأرقام بتتحسب من الشيت نفسه. الوزن بالكجم والقطع بالعدد، فمفيش نسبة تحويل بين الاتنين.</div>';
   v.innerHTML=html;
   document.getElementById('tsup').onchange=function(e){S.traceSup=e.target.value;traceView(v)};
@@ -433,11 +671,13 @@ function usersView(v){
 }
 
 /* ---------- الوضع التجريبي ---------- */
-var demoUsers=[{name:'روكا',role:'أدمن',screens:['dashboard','yarn','batches','cuts','draws','cutlines','ribbing','hall','fg','trace'],level:'تعديل',active:true},
- {name:'محمد',role:'مدير',screens:['dashboard','yarn','batches','cuts','draws','cutlines','ribbing','hall','fg','trace'],level:'تعديل',active:true},
+var ALLSCREENS=['dashboard','yarn','batches','cuts','hall','deliv','fg','trace'];
+var demoUsers=[{name:'روكا',role:'أدمن',screens:ALLSCREENS,level:'تعديل',active:true},
+ {name:'محمد',role:'مدير',screens:ALLSCREENS,level:'تعديل',active:true},
  {name:'أحمد',role:'محاسب',screens:['dashboard','yarn','batches'],level:'إدخال',active:true},
- {name:'حسن',role:'تسجيل قص',screens:['cuts','draws','cutlines','ribbing'],level:'إدخال',active:true}];
-function demoMe(u){var a=u.role==='أدمن';return{name:u.name,role:u.role,admin:a,level:a?3:({'عرض':1,'إدخال':2,'تعديل':3}[u.level]||1),screens:a?['dashboard','yarn','batches','cuts','draws','cutlines','ribbing','hall','fg','trace']:u.screens}}
+ {name:'حسن',role:'تسجيل قص',screens:['cuts'],level:'إدخال',active:true},
+ {name:'موظف الصالة',role:'تسجيل صالة',screens:['hall','deliv'],level:'إدخال',active:true}];
+function demoMe(u){var a=u.role==='أدمن';return{name:u.name,role:u.role,admin:a,level:a?3:({'عرض':1,'إدخال':2,'تعديل':3}[u.level]||1),screens:a?ALLSCREENS.slice():u.screens.slice()}}
 function demoFind(n){n=String(n||'').trim();return demoUsers.filter(function(u){return u.name===n&&u.active})[0]}
 var demoDB=null;
 function demoApi(p){
@@ -449,23 +689,75 @@ function demoApi(p){
         var u=demoFind(p.user||(S.me&&S.me.name));if(!u)throw new Error('الاسم غير مسجل');
         if(u.role==='أدمن'&&(p.pin!=null?p.pin:S.pw)!=='demo')throw new Error('كلمة السر غير صحيحة (في التجريبي: demo)');
         var me=demoMe(u);
-        function tabs(){var o={},all=me.screens.indexOf('dashboard')>=0;Object.keys(demoDB.tabs).forEach(function(k){if(all||me.screens.indexOf(k)>=0){var t=demoDB.tabs[k];t.max=499;o[k]=JSON.parse(JSON.stringify(t))}});return o}
-        function lists(){var t=demoDB.tabs;function c(k,i){var s={};t[k].rows.forEach(function(r){if(r.v[i]!=='')s[r.v[i]]=1});return Object.keys(s)}
-          return{yarnTypes:demoDB.lists.yarnTypes,mainItems:demoDB.lists.mainItems,yarnCodes:c('yarn',0),suppliers:c('yarn',2),batchCodes:c('batches',0),knitters:c('batches',2),dyers:c('batches',8),cutNumbers:c('cuts',1),grades:['لوكس','درجة'],batchSupply:(function(){var o={};t.batches.rows.forEach(function(r){if(r.v[0]!=='')o[r.v[0]]=r.v[1]});return o})(),models:demoDB.lists.models,colors:demoDB.lists.colors,modelCfg:demoDB.lists.modelCfg}}
-        function add(k,o){var t=demoDB.tabs[k],last=t.rows.length?t.rows[t.rows.length-1].r:1,v=t.headers.map(function(h,i){return t.calc[i]?'':(o[h]==null?'':(isNaN(o[h])||o[h]===''?o[h]:(t.fields.filter(function(f){return f.h===h})[0].t==='num'?Number(o[h]):o[h])))});t.rows.push({r:last+1,v:v})}
+        function tabs(){var o={},all=me.screens.indexOf('dashboard')>=0;Object.keys(demoDB.tabs).forEach(function(k){if(all||me.screens.indexOf(k)>=0){var t=demoDB.tabs[k];t.max=500;o[k]=JSON.parse(JSON.stringify(t))}});return o}
+        function col(k,i){var s={};demoDB.tabs[k].rows.forEach(function(r){if(r.v[i]!=='')s[r.v[i]]=1});return Object.keys(s)}
+        function lists(){
+          return{items:demoDB.lists.items,itemSizes:demoDB.lists.itemSizes,sizes:demoDB.lists.sizes,grades:demoDB.lists.grades,
+            yarnTypes:demoDB.lists.yarnTypes,mainItems:demoDB.lists.items,yarnCodes:col('yarn',0),suppliers:col('yarn',2),
+            batchCodes:col('batches',0),knitters:col('batches',2),dyers:col('batches',8),cutNumbers:col('cuts',5),
+            models:demoDB.lists.models,colors:demoDB.lists.colors,modelCfg:demoDB.lists.modelCfg,batchSupply:(function(){var o={};demoDB.tabs.batches.rows.forEach(function(r){if(r.v[0]!=='')o[r.v[0]]=r.v[1]});return o})()};
+        }
+        function add(k,o){var t=demoDB.tabs[k],last=t.rows.length?t.rows[t.rows.length-1].r:1;
+          var v=t.headers.map(function(h,i){if(t.calc[i])return '';var x=o[h];if(x==null||x==='')return '';var f=t.fields.filter(function(q){return q.h===h})[0];return f&&f.t==='num'?Number(x):x});
+          t.rows.push({r:last+1,v:v});return last+1}
+        function del(k,rows){var t=demoDB.tabs[k];t.rows=t.rows.filter(function(r){return rows.indexOf(r.r)<0})}
         switch(p.action){
           case 'login':return res({ok:true,me:me});
           case 'all':return res({ok:true,me:me,data:tabs(),lists:lists()});
           case 'add':p.rows.forEach(function(o){add(p.tab,o)});return res({ok:true,data:tabs()[p.tab],lists:lists()});
-          case 'update':var t=demoDB.tabs[p.tab];t.rows.forEach(function(r){if(r.r===p.row)t.headers.forEach(function(h,i){if(!t.calc[i]&&h in p.values){var f=t.fields.filter(function(x){return x.h===h})[0];r.v[i]=f.t==='num'&&p.values[h]!==''?Number(p.values[h]):p.values[h]}})});return res({ok:true,data:tabs()[p.tab],lists:lists()});
-          case 'remove':t=demoDB.tabs[p.tab];t.rows=t.rows.filter(function(r){return r.r!==p.row});return res({ok:true,data:tabs()[p.tab],lists:lists()});
-          case 'addCut':add('cuts',p.cut);p.draws.forEach(function(d){d['رقم القص']=p.cut['رقم القص'];add('draws',d)});p.lines.forEach(function(d){d['رقم القص']=p.cut['رقم القص'];add('cutlines',d)});var T=tabs();return res({ok:true,data:{cuts:T.cuts,draws:T.draws,cutlines:T.cutlines},lists:lists()});
-          case 'adminUsers':return res({ok:true,users:JSON.parse(JSON.stringify(demoUsers)),screens:['dashboard','yarn','batches','cuts','draws','cutlines','ribbing','hall','fg','trace']});
+          case 'update':var t=demoDB.tabs[p.tab];t.rows.forEach(function(r){if(r.r===p.row)t.headers.forEach(function(h,i){if(!t.calc[i]&&h in p.values){var f=t.fields.filter(function(x){return x.h===h})[0];r.v[i]=f&&f.t==='num'&&p.values[h]!==''?Number(p.values[h]):p.values[h]}})});return res({ok:true,data:tabs()[p.tab],lists:lists()});
+          case 'remove':del(p.tab,[p.row]);return res({ok:true,data:tabs()[p.tab],lists:lists()});
+          case 'addCut':
+            var hd=p.head,lns=p.lines||[],first=lns[0]||{};
+            lns.forEach(function(l,i){
+              add('cuts',{'تاريخ القص':hd['تاريخ القص'],'الصنف':l['الصنف'],'الموديل':hd['الموديل'],'اللون':l['اللون'],'المقاس':l['المقاس'],
+                'رقم القص':hd['رقم القص'],'رقم التوريدة':hd['رقم التوريدة'],'رسالة':l['رسالة'],'عدد الراقات':l['عدد الراقات'],'عدد الخرط':l['عدد الخرط'],'عدد الاتواب':l['عدد الاتواب'],
+                'الوزن (كجم)':i===0?hd['الوزن (كجم)']:'','وزن الشريط (كجم)':i===0?hd['وزن الشريط (كجم)']:'','وزن الهالك (كجم)':i===0?hd['وزن الهالك (كجم)']:''});
+            });
+            var tc=tabs();recalcCut(tc.cuts);return res({ok:true,data:{cuts:tc.cuts},lists:lists()});
+          case 'addHall':
+            p.rows.forEach(function(r){add('hall',{'تاريخ الدخول':today(),'رقم القص':r['رقم القص'],'الصنف':r['الصنف'],'اللون':r['اللون'],'المقاس':r['المقاس'],'المستلم للصالة':r['المستلم للصالة']})});
+            var th=tabs();recalcHall(th.hall);return res({ok:true,data:{hall:th.hall},lists:lists()});
+          case 'addDeliv':
+            p.rows.forEach(function(r){add('deliv',r)});
+            var td=tabs();recalcHall(td.hall);return res({ok:true,data:{deliv:td.deliv,hall:td.hall},lists:lists()});
+          case 'closeHall':
+            if(!me.admin){var rem=0;p.rows.forEach(function(rn){var r=demoDB.tabs.hall.rows.filter(function(x){return x.r===rn})[0];if(r)rem+=Math.abs(Number(r.v[18])||0)});
+              if(rem>0)throw new Error('في أصناف لسه فيها كميات متبقية. الترحيل ده للأدمن بس.')}
+            del('hall',p.rows);return res({ok:true,data:{hall:tabs().hall},lists:lists()});
+          case 'adminUsers':return res({ok:true,users:JSON.parse(JSON.stringify(demoUsers)),screens:ALLSCREENS});
           case 'saveUsers':demoUsers=p.users;return res({ok:true});
         }
         throw new Error('طلب غير معروف');
       }catch(e){rej(e)}
     },120);
+  });
+}
+function recalcCut(t){
+  var ci2=function(h){return t.headers.indexOf(h)};
+  var cutQty={},cutW={},cutRb={},cutWs={};
+  t.rows.forEach(function(r){var c=r.v[ci2('رقم القص')];if(!c)return;cutW[c]=(cutW[c]||0)+(Number(r.v[ci2('الوزن (كجم)')])||0);cutRb[c]=(cutRb[c]||0)+(Number(r.v[ci2('وزن الشريط (كجم)')])||0);cutWs[c]=(cutWs[c]||0)+(Number(r.v[ci2('وزن الهالك (كجم)')])||0)});
+  t.rows.forEach(function(r){var c=r.v[ci2('رقم القص')];if(!c)return;
+    var pcs=(Number(r.v[ci2('عدد الراقات')])||0)*(Number(r.v[ci2('عدد الخرط')])||0);
+    r.v[ci2('إجمالي القطع')]=pcs;cutQty[c]=(cutQty[c]||0)+pcs;
+    r.v[ci2('نسبة الهالك')]=cutW[c]?cutWs[c]/cutW[c]:'';
+    r.v[ci2('نسبة الشريط')]=cutW[c]?cutRb[c]/cutW[c]:'';
+  });
+}
+function recalcHall(t){
+  var ci2=function(h){return t.headers.indexOf(h)};
+  var d=demoDB.tabs.deliv;if(!d)return;
+  t.rows.forEach(function(r){
+    var key=[r.v[1],r.v[2],r.v[3],r.v[4]].join('|');
+    var lux=0,types=0;
+    d.rows.forEach(function(x){if([x.v[1],x.v[2],x.v[3],x.v[4]].join('|')!==key)return;lux+=Number(x.v[5])||0;for(var i=6;i<=10;i++)types+=Number(x.v[i])||0});
+    r.v[ci2('لوكس')]=lux;r.v[ci2('إجمالي الدرجة')]=types;
+    var rec=Number(r.v[ci2('المستلم للصالة')])||0;
+    r.v[ci2('إجمالي المسلَّم')]=lux+types;
+    r.v[ci2('متبقي للتسليم')]=rec-lux-types;
+    r.v[ci2('نسبة الدرجة')]=(lux+types)?types/(lux+types):'';
+    r.v[ci2('الحالة')]=rec-lux-types>0?'تحت التشغيل':'خلصت - جاهزة للترحيل';
+    r.v[ci2('تنبيه')]=(rec-lux-types)<0?'⚠ مسلَّم أكتر من المستلم':((rec-lux-types)===0?'✓ جاهز للترحيل':'ℹ باقي '+(rec-lux-types)+' قطعة');
   });
 }
 
